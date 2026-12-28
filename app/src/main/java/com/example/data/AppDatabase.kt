@@ -28,9 +28,8 @@ abstract class AppDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "apex_pay_database"
+                    "apex_pay_sandbox_v1"
                 )
-                .fallbackToDestructiveMigration()
                 .build()
                 .also { INSTANCE = it }
             }

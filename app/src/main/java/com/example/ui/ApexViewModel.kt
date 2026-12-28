@@ -23,67 +23,9 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
     private val db = AppDatabase.getDatabase(application)
     private val repository = ApexRepository(db.apexDao())
 
-    // Biometric & Session Persistence State
     private val sharedPrefs = application.getSharedPreferences("apex_pay_prefs", Context.MODE_PRIVATE)
-
-    private val _isBiometricAuthenticated = MutableStateFlow(false)
-    val isBiometricAuthenticated: StateFlow<Boolean> = _isBiometricAuthenticated.asStateFlow()
-
-    private val _sessionPersistenceEnabled = MutableStateFlow(sharedPrefs.getBoolean("session_persistence", false))
-    val sessionPersistenceEnabled: StateFlow<Boolean> = _sessionPersistenceEnabled.asStateFlow()
-
     private val _isDarkMode = MutableStateFlow(sharedPrefs.getBoolean("dark_mode_enabled", false))
     val isDarkMode: StateFlow<Boolean> = _isDarkMode.asStateFlow()
-
-    private val _isAppBlurred = MutableStateFlow(false)
-    val isAppBlurred: StateFlow<Boolean> = _isAppBlurred.asStateFlow()
-
-    private val _screenBlurEnabled = MutableStateFlow(sharedPrefs.getBoolean("security_screen_blur", true))
-    val screenBlurEnabled: StateFlow<Boolean> = _screenBlurEnabled.asStateFlow()
-
-    init {
-        val persistenceEnabled = sharedPrefs.getBoolean("session_persistence", false)
-        val wasAuthenticated = sharedPrefs.getBoolean("was_authenticated", false)
-        if (persistenceEnabled && wasAuthenticated) {
-            _isBiometricAuthenticated.value = true
-        }
-    }
-
-    fun setSessionPersistence(enabled: Boolean) {
-        _sessionPersistenceEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("session_persistence", enabled).apply()
-        if (!enabled) {
-            sharedPrefs.edit().putBoolean("was_authenticated", false).apply()
-        }
-    }
-
-    fun authenticateBiometrics() {
-        _isBiometricAuthenticated.value = true
-        _isAppBlurred.value = false
-        if (_sessionPersistenceEnabled.value) {
-            sharedPrefs.edit().putBoolean("was_authenticated", true).apply()
-        }
-    }
-
-    fun lockApp() {
-        _isBiometricAuthenticated.value = false
-        sharedPrefs.edit().putBoolean("was_authenticated", false).apply()
-    }
-
-    fun setAppBlurred(blurred: Boolean) {
-        if (_screenBlurEnabled.value) {
-            _isAppBlurred.value = blurred
-        }
-    }
-
-    fun setScreenBlurEnabled(enabled: Boolean) {
-        _screenBlurEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("security_screen_blur", enabled).apply()
-        if (!enabled) {
-            _isAppBlurred.value = false
-        }
-    }
-
     fun setDarkMode(enabled: Boolean) {
         _isDarkMode.value = enabled
         sharedPrefs.edit().putBoolean("dark_mode_enabled", enabled).apply()
@@ -96,55 +38,6 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleAccountFreeze(frozen: Boolean) {
         _isAccountFrozen.value = frozen
         sharedPrefs.edit().putBoolean("account_frozen", frozen).apply()
-    }
-
-    // Fintech Security and Compliance Toggles
-    private val _mfaSmsEnabled = MutableStateFlow(sharedPrefs.getBoolean("security_mfa_sms", true))
-    val mfaSmsEnabled: StateFlow<Boolean> = _mfaSmsEnabled.asStateFlow()
-
-    private val _mfaAuthAppEnabled = MutableStateFlow(sharedPrefs.getBoolean("security_mfa_auth", true))
-    val mfaAuthAppEnabled: StateFlow<Boolean> = _mfaAuthAppEnabled.asStateFlow()
-
-    private val _aes256EncryptionEnabled = MutableStateFlow(sharedPrefs.getBoolean("security_aes_db", true))
-    val aes256EncryptionEnabled: StateFlow<Boolean> = _aes256EncryptionEnabled.asStateFlow()
-
-    private val _fieldLevelEncryptionEnabled = MutableStateFlow(sharedPrefs.getBoolean("security_field_enc", true))
-    val fieldLevelEncryptionEnabled: StateFlow<Boolean> = _fieldLevelEncryptionEnabled.asStateFlow()
-
-    private val _apiRateLimitingEnabled = MutableStateFlow(sharedPrefs.getBoolean("security_api_limit", true))
-    val apiRateLimitingEnabled: StateFlow<Boolean> = _apiRateLimitingEnabled.asStateFlow()
-
-    private val _globalAvailabilityEnabled = MutableStateFlow(sharedPrefs.getBoolean("security_global_jurisdictions", true))
-    val globalAvailabilityEnabled: StateFlow<Boolean> = _globalAvailabilityEnabled.asStateFlow()
-
-    fun setMfaSms(enabled: Boolean) {
-        _mfaSmsEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("security_mfa_sms", enabled).apply()
-    }
-
-    fun setMfaAuthApp(enabled: Boolean) {
-        _mfaAuthAppEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("security_mfa_auth", enabled).apply()
-    }
-
-    fun setAes256Encryption(enabled: Boolean) {
-        _aes256EncryptionEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("security_aes_db", enabled).apply()
-    }
-
-    fun setFieldLevelEncryption(enabled: Boolean) {
-        _fieldLevelEncryptionEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("security_field_enc", enabled).apply()
-    }
-
-    fun setApiRateLimiting(enabled: Boolean) {
-        _apiRateLimitingEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("security_api_limit", enabled).apply()
-    }
-
-    fun setGlobalAvailability(enabled: Boolean) {
-        _globalAvailabilityEnabled.value = enabled
-        sharedPrefs.edit().putBoolean("security_global_jurisdictions", enabled).apply()
     }
 
     // PDF Receipt Generator
@@ -183,7 +76,7 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
                 // Header Background
                 canvas.drawRect(0f, 0f, 595f, 130f, Paint().apply { color = Color.parseColor("#F8F9FC") })
                 canvas.drawText("APEX PAY", 40f, 65f, headerPaint)
-                canvas.drawText("Official Transaction Receipt", 40f, 95f, Paint().apply {
+                canvas.drawText("Synthetic Demo Record", 40f, 95f, Paint().apply {
                     color = Color.parseColor("#475467")
                     textSize = 12f
                 })
@@ -203,11 +96,11 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
                     currentY += spacing
                 }
 
-                drawField("Receipt Reference:", "APX-TXN-${tx.id}-${System.currentTimeMillis() % 100000}")
+                drawField("Receipt Reference:", "APX-DEMO-${tx.id}-${System.currentTimeMillis() % 100000}")
                 drawField("Description:", tx.description)
                 drawField("Transaction Type:", tx.type)
                 drawField("Amount:", "${tx.currency} ${String.format("%,.2f", tx.amount)}")
-                drawField("AI Category:", tx.category)
+                drawField("Category:", tx.category)
                 drawField("Date & Time:", java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(tx.timestamp)))
                 drawField("Status:", "SUCCESSFUL")
 
@@ -281,17 +174,6 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
-
-    // Admin & Financial Projection States (Local Memory State)
-    private val _selectedScenarioName = MutableStateFlow("Base (Realistic)")
-    val selectedScenarioName: StateFlow<String> = _selectedScenarioName.asStateFlow()
-
-    private val _simulatedActualMonthlyRevenue = MutableStateFlow(540000.0) // Defaults above target
-    val simulatedActualMonthlyRevenue: StateFlow<Double> = _simulatedActualMonthlyRevenue.asStateFlow()
-
-    // Gemini AI Processing States
-    private val _aiTypingState = MutableStateFlow<AiTypingState>(AiTypingState.Idle)
-    val aiTypingState: StateFlow<AiTypingState> = _aiTypingState.asStateFlow()
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -387,76 +269,6 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // 3. Multi-Step KYC Onboarding Flow & Form Validation
-    fun nextKycStep() {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.withTransaction {
-            val user = repository.getUserAccountDirect() ?: return@withTransaction
-            if (user.kycStep < 3) {
-                repository.insertUserAccount(user.copy(kycStep = user.kycStep + 1))
-            }
-            }
-        }
-    }
-
-    fun prevKycStep() {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.withTransaction {
-            val user = repository.getUserAccountDirect() ?: return@withTransaction
-            if (user.kycStep > 0) {
-                repository.insertUserAccount(user.copy(kycStep = user.kycStep - 1))
-            }
-            }
-        }
-    }
-
-    fun updateKycPersonalDetails(fullName: String, bvn: String) {
-        viewModelScope.launch {
-            db.withTransaction {
-            val user = repository.getUserAccountDirect() ?: return@withTransaction
-            repository.insertUserAccount(user.copy(fullName = "", bvn = "", kycStep = 1))
-            }
-        }
-    }
-
-    fun updateKycDocumentDetails(idType: String, idNumber: String, docFileName: String) {
-        viewModelScope.launch {
-            db.withTransaction {
-            val user = repository.getUserAccountDirect() ?: return@withTransaction
-            repository.insertUserAccount(user.copy(idType = "", idNumber = "",
-                docUploaded = false, docFileName = "", kycStep = 2))
-            }
-        }
-    }
-
-    fun submitKycVerification() {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.withTransaction {
-            val user = repository.getUserAccountDirect() ?: return@withTransaction
-            repository.insertUserAccount(user.copy(kycStep = 3, kycStatus = "Pending Review"))
-            // Demo only: no identity verification provider or automatic approval.
-            }
-        }
-    }
-
-    fun resetKycOnboarding() {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.withTransaction {
-            val user = repository.getUserAccountDirect() ?: return@withTransaction
-            repository.insertUserAccount(user.copy(
-                kycStep = 0,
-                kycStatus = "Unverified",
-                fullName = "",
-                bvn = "",
-                idType = "",
-                idNumber = "",
-                docUploaded = false,
-                docFileName = ""
-            ))
-            }
-        }
-    }
-
     private suspend fun initDefaultData() {
         val currentUser = repository.getUserAccountDirect()
         if (currentUser == null) {
@@ -486,13 +298,7 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
                 repository.insertTransaction(tx)
             }
 
-            // Setup default chat greeting
-            repository.insertChatMessage(
-                ChatMessage(
-                    sender = "AI",
-                    text = "Welcome to Apex Pay, an offline demonstration using synthetic data. Do not enter real personal or financial information."
-                )
-            )
+
         }
     }
 
@@ -602,9 +408,9 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun depositMoney(amount: Double, currencyCode: String) {
-        if (!DemoSafety.validAmount(amount)) return
-        ledgerOperation({ _, _ -> }) {
+    fun depositMoney(amount: Double, currencyCode: String, onResult: (Boolean, String) -> Unit = { _, _ -> }) {
+        if (!DemoSafety.validAmount(amount)) { onResult(false, "Invalid demo amount"); return }
+        ledgerOperation(onResult) {
             val wallet = repository.getWalletDirect(currencyCode)
             if (wallet == null || !DemoSafety.canCredit(wallet.balance, amount)) {
                 return@ledgerOperation false to "Invalid demo deposit."
@@ -716,10 +522,6 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun submitGiftCardTrade(cardName: String, faceValue: Double, code: String, rate: Double, onResult: (Boolean, String) -> Unit) {
-        onResult(false, "Demo only: gift card verification and payouts are not connected. Never enter a real code.")
-    }
-
     fun payBill(billName: String, amount: Double, category: String, onResult: (Boolean, String) -> Unit) {
         if (!DemoSafety.validAmount(amount)) {
             onResult(false, "Invalid demo transaction input.")
@@ -789,183 +591,6 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun upgradeKycStatus() {
-        // No identity verification provider is connected.
-    }
-
-    fun selectSubscriptionTier(tier: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.withTransaction {
-            val user = repository.getUserAccountDirect() ?: return@withTransaction
-            repository.insertUserAccount(user.copy(tier = tier))
-            }
-        }
-    }
-
-    // Offline educational demonstration
-    fun sendChatMessage(text: String) {
-        if (text.isBlank()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            // Offline demonstration only. Do not send or retain user-entered text.
-            _aiTypingState.value = AiTypingState.Loading
-            try {
-                repository.insertChatMessage(ChatMessage(sender = "AI", text =
-                    "Offline demo: budgeting and financial education only. " +
-                    "Do not enter personal, banking or identity details. " +
-                    "No live AI response or financial advice is provided."))
-            } finally {
-                _aiTypingState.value = AiTypingState.Idle
-            }
-        }
-    }
-
-
-
-    fun clearChat() {
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.clearChatHistory()
-            repository.insertChatMessage(
-                ChatMessage(sender = "AI", text = "Demo chat history cleared.")
-            )
-        }
-    }
-
-    // Admin Dashboard simulated controllers
-    fun selectScenario(name: String) {
-        _selectedScenarioName.value = name
-        val scenario = FinancialProjections.getScenarioByName(name)
-        _simulatedActualMonthlyRevenue.value = scenario.totalMonthlyGrossRevenue
-    }
-
-    fun adjustSimulatedRevenue(amount: Double) {
-        if (amount.isFinite() && amount >= 0.0) _simulatedActualMonthlyRevenue.value = amount
-    }
-
-    fun manualVerifyGiftCard(id: Long) {
-        // No verification, admin payout or external settlement is connected.
-    }
-
-    // --- NEXT-GEN 2026 FINTECH CAPABILITIES ---
-    // 1. AI & Autonomous Banking
-    private val _aiLoanApplications = MutableStateFlow<List<AiLoanApplication>>(emptyList())
-    val aiLoanApplications: StateFlow<List<AiLoanApplication>> = _aiLoanApplications.asStateFlow()
-
-    private val _aiPortfolioRebalanceEnabled = MutableStateFlow(true)
-    val aiPortfolioRebalanceEnabled: StateFlow<Boolean> = _aiPortfolioRebalanceEnabled.asStateFlow()
-
-    fun toggleAiPortfolioRebalance(enabled: Boolean) {
-        _aiPortfolioRebalanceEnabled.value = enabled
-    }
-
-    fun applyForAiLoan(purpose: String, amount: Double, currency: String, onResult: (Boolean, String) -> Unit) {
-        if (!DemoSafety.validAmount(amount)) {
-            onResult(false, "Invalid demo amount.")
-            return
-        }
-        onResult(false, "Demo only: no lender, underwriting model or loan payout is connected.")
-    }
-
-    // 2. Quantum-Secured Payments
-    private val _quantumSecurityEnabled = MutableStateFlow(true)
-    val quantumSecurityEnabled: StateFlow<Boolean> = _quantumSecurityEnabled.asStateFlow()
-
-    private val _quantumSessionKey = MutableStateFlow("DEMO - no encryption key")
-    val quantumSessionKey: StateFlow<String> = _quantumSessionKey.asStateFlow()
-
-    fun toggleQuantumSecurity(enabled: Boolean) {
-        _quantumSecurityEnabled.value = enabled
-    }
-
-    fun rotateQuantumKeys() {
-        _quantumSessionKey.value = "DEMO - no encryption key"
-    }
-
-    // 3. Central Bank Digital Currencies (CBDCs)
-    private val _cbdcBalances = MutableStateFlow(
-        mapOf(
-            "eNaira" to 250000.0,
-            "eUSD" to 1500.0,
-            "eEUR" to 850.0,
-            "eCNY" to 5000.0
-        )
-    )
-    val cbdcBalances: StateFlow<Map<String, Double>> = _cbdcBalances.asStateFlow()
-
-    fun mintOrTransferCbdc(cbdcType: String, amount: Double, isMint: Boolean, onResult: (String) -> Unit) {
-        onResult("Demo only: no central bank ledger or settlement gateway is connected.")
-    }
-
-    // 4. Embedded Finance
-    private val _embeddedActivePolicies = MutableStateFlow<List<EmbeddedPolicy>>(emptyList())
-    val embeddedActivePolicies: StateFlow<List<EmbeddedPolicy>> = _embeddedActivePolicies.asStateFlow()
-
-    fun activateEmbeddedBnpl(merchant: String, totalAmount: Double, onResult: (String) -> Unit) {
-        onResult("Demo only: no lender or payment provider is connected.")
-    }
-
-    // 5. Biometric Authentication Suite
-    private val _faceIdActive = MutableStateFlow(true)
-    val faceIdActive: StateFlow<Boolean> = _faceIdActive.asStateFlow()
-
-    private val _fingerprintActive = MutableStateFlow(true)
-    val fingerprintActive: StateFlow<Boolean> = _fingerprintActive.asStateFlow()
-
-    private val _voicePrintActive = MutableStateFlow(true)
-    val voicePrintActive: StateFlow<Boolean> = _voicePrintActive.asStateFlow()
-
-    fun toggleBiometricSetting(type: String, active: Boolean) {
-        when (type) {
-            "FACE" -> _faceIdActive.value = active
-            "FINGER" -> _fingerprintActive.value = active
-            "VOICE" -> _voicePrintActive.value = active
-        }
-    }
-
-    // 6. Blockchain & DeFi Integration
-    private val _deFiYieldPools = MutableStateFlow(
-        listOf(
-            DeFiPool("APEX-USDT LP", "14.2% APY", 1250.0, "₮", "Polygon L2 Protocol"),
-            DeFiPool("Aave Collateral Lend", "8.5% APY", 0.15, "ETH", "Arbitrum One"),
-            DeFiPool("Solana Liquid Staking", "11.8% APY", 0.0, "SOL", "Solana Network")
-        )
-    )
-    val deFiYieldPools: StateFlow<List<DeFiPool>> = _deFiYieldPools.asStateFlow()
-
-    fun stakeInDeFiPool(poolName: String, amount: Double, onResult: (String) -> Unit) {
-        onResult("Demo only: no blockchain transaction or staking provider is connected.")
-    }
-
-    // 7. RegTech & Compliance Automation
-    private val _regTechAmlScore = MutableStateFlow(0) // Not assessed
-    val regTechAmlScore: StateFlow<Int> = _regTechAmlScore.asStateFlow()
-
-    private val _pepSanctionCleared = MutableStateFlow(false)
-    val pepSanctionCleared: StateFlow<Boolean> = _pepSanctionCleared.asStateFlow()
-
-    fun runRegTechComplianceAudit(onComplete: (String) -> Unit) {
-        viewModelScope.launch {
-            _regTechAmlScore.value = 0
-            _pepSanctionCleared.value = false
-            onComplete("Demo only: no sanctions screening or AML assessment performed.")
-        }
-    }
-
-    // 8. Mobile Check Deposit Functionality
-    private val _checkDeposits = MutableStateFlow<List<CheckDeposit>>(emptyList())
-    val checkDeposits: StateFlow<List<CheckDeposit>> = _checkDeposits.asStateFlow()
-
-    fun processMobileCheckDeposit(
-        checkNumber: String,
-        routingNumber: String,
-        accountNumber: String,
-        issuingBank: String,
-        amount: Double,
-        currency: String,
-        onResult: (Boolean, String) -> Unit
-    ) {
-        onResult(false, "Demo only: no check clearing or OCR service is connected.")
-    }
-
     fun resetAllData() {
         viewModelScope.launch(Dispatchers.IO) {
             db.withTransaction {
@@ -982,8 +607,3 @@ class ApexViewModel(application: Application) : AndroidViewModel(application) {
 
 }
 
-sealed class AiTypingState {
-    object Idle : AiTypingState()
-    object Loading : AiTypingState()
-    data class Error(val message: String) : AiTypingState()
-}

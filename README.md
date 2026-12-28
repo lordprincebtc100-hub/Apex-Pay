@@ -1,23 +1,27 @@
-# Apex-Pay — Android fintech demonstration
+# Apex-Pay — UK → Nigeria remittance engineering
 
-A Kotlin/Jetpack Compose prototype for synthetic wallets, transaction categorisation, currency-rate visualisation and scenario analysis. The source was restored from the supplied Apex-Pay archive (archive comment identifies `f9371b3c50e7febb2f2f688ba4874e31f7851d3a`); this is not the original Git history. This review is new work.
+A native Android sandbox and a separate authenticated Tink Open Banking sandbox service. The production target is UK GBP collection and Nigerian NGN payout. **No live payment, stored value, FX execution or Nigerian payout is enabled.**
 
-**Demo only.** No real money, bank account, crypto settlement, identity verification, lending, gift-card payout or compliance provider is connected. Do not enter real financial or identity data. Security and biometric settings are illustrative, not validated controls. Revenue and adoption figures are scenario assumptions, not business results.
+## What ships in the pilot
 
-## Architecture
+- Original Kotlin/Compose local synthetic-wallet functions, currency reference rates, demo activity and labelled PDF exports.
+- A simplified pilot navigation; unsupported services and simulated biometric/security approvals were removed from the shipped UI. Earlier UI remains in Git history.
+- A Remit tab that opens an operator-configured HTTPS browser portal. Identity and Tink consent occur in the browser, not in the Android app; API credentials never enter the APK.
+- Python/FastAPI sandbox API and optional OIDC browser portal, integer-pence/kobo indicative quote calculation, expiring quotes, owner-scoped requests, durable idempotency reservation, Tink one-time payment request and server-side status retrieval.
+- A locked payout status: even UK collection settlement status cannot trigger or imply NGN payout.
+- Gradle 9.3.1 wrapper with official distribution checksum, SDK 36, Java 17 targets, debug and unsigned release build path, optional owner-supplied release signing and GitHub quality workflows.
 
-Compose screens → ApexViewModel → ApexRepository → Room DAO and local database. Market-data Retrofit clients retrieve public FX and crypto quotes. The assistant is offline; no user-entered chat or financial context is transmitted by that flow. Gemini client source is retained for reference only.
+## Build Android
 
-## Run locally
-
-Open this project in Android Studio; install the SDK requested in `app/build.gradle.kts` (compile SDK 36 minor API 1) and a JDK/Gradle compatible with the declared AGP 9.1.1. The supplied archive has no Gradle wrapper. Generate and commit a verified wrapper using a compatible trusted Gradle installation. Then run:
+Install JDK 17 and Android SDK platform 36/build tools 36.0.0. On a provisioned workstation:
 
 ```sh
-./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
-./gradlew :app:connectedDebugAndroidTest
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:bundleRelease
 ```
 
-The second command requires an emulator or physical device. No real credentials are needed for the demo. On a device with an older demo installation, clear app storage before use to remove previously stored example information; this deletes local demo data.
+Run `./gradlew :app:connectedDebugAndroidTest` with an emulator or device. Set `APEX_PORTAL_URL` to the approved HTTPS sandbox portal ending in `/portal` before building to enable the browser handoff. Blank means safely disabled. Do not sign or distribute the build as a live financial service.
+
+See [deployment and integration guide](docs/DEPLOYMENT.md), [provider contract](docs/PAYOUT_CONTRACT.md) and [verification matrix](docs/QUALITY_GATE.md). The project has not been certified or licensed. This work is newly AI-assisted engineering dated 28 December 2026, with the original source restored from the user-provided archive; no historical activity or adoption is implied.
 
 ## Manual verification on a demo device
 
@@ -28,10 +32,7 @@ Use a fresh synthetic wallet and record the starting balance and transaction cou
 | Input validation | Attempt a zero-value transfer | Balance and transaction count stay unchanged |
 | Persistence | Complete one valid demo deposit and reopen the app | The credited amount persists and the deposit appears once |
 | Rate refresh | Refresh quotes after recording wallet units | A successful refresh preserves wallet units even if the displayed fiat value changes |
-| Offline assistant | Enable airplane mode and ask a sample question | The assistant returns a local response without a network connection |
+| Remittance portal | Open Remit with a configured sandbox URL | Browser opens the restricted tester portal; payout remains disconnected |
+| Unsupported services | Inspect pilot settings and Remit | No fake biometrics, KYC, loan approval or real settlement claims |
 
-Record the commit, Android API level, device model and observed result for each check. Use fictional data in screenshots.
-
-## Review
-
-See [technical audit and validation](docs/REVIEW.md). The fixes are not an independent security certification. Build, Android tests and runtime verification remain required.
+Record the commit, Android API level, device model and observed result for each check. Use fictional data in screenshots. The earlier offline-assistant device check remains in Git history; that screen is not part of this pilot build. On a device with an older demo installation, clear app storage before use to remove prior demo data; this deletes all local app data.

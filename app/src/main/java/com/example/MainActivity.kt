@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.ui.AppNavigationLayout
+import com.example.ui.PilotNavigation
 import com.example.ui.ApexViewModel
 import com.example.ui.theme.MyApplicationTheme
 
@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
                             color = MaterialTheme.colorScheme.error
                         )
                         Surface(modifier = Modifier.weight(1f)) {
-                            AppNavigationLayout(viewModel = viewModel)
+                            PilotNavigation(viewModel = viewModel)
                         }
                     }
                 }
