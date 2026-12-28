@@ -16,3 +16,16 @@
 local.properties
 .env
 debug.keystore
+
+# Secrets and generated deliverables
+*.jks
+*.keystore
+*.p12
+*.aab
+*.apk
+.env.*
+!.env.example
+backend/.venv/
+__pycache__/
+*.pyc
+*.sqlite3

@@ -1,0 +1,42 @@
+name: Signed sandbox bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed-bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: sandbox-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and verify before signing
+        run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest :app:lintDebug --no-daemon
+      - name: Sign upload bundle
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          APEX_PORTAL_URL: ${{ vars.APEX_PORTAL_URL }}
+        run: |
+          set -eu
+          test -n "$KEYSTORE_B64"
+          export KEYSTORE_PATH="$RUNNER_TEMP/apex-upload.jks"
+          trap 'rm -f "$KEYSTORE_PATH"' EXIT
+          umask 077
+          echo "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+          ./gradlew :app:bundleRelease --no-daemon
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-apex-pay-sandbox
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
