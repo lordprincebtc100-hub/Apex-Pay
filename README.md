@@ -19,6 +19,19 @@ Open this project in Android Studio; install the SDK requested in `app/build.gra
 
 The second command requires an emulator or physical device. No real credentials are needed for the demo. On a device with an older demo installation, clear app storage before use to remove previously stored example information; this deletes local demo data.
 
+## Manual verification on a demo device
+
+Use a fresh synthetic wallet and record the starting balance and transaction count. Run each check separately and compare the result with the table. These are expected behaviours pending device testing.
+
+| Check | Action | Expected evidence |
+| --- | --- | --- |
+| Input validation | Attempt a zero-value transfer | Balance and transaction count stay unchanged |
+| Persistence | Complete one valid demo deposit and reopen the app | The credited amount persists and the deposit appears once |
+| Rate refresh | Refresh quotes after recording wallet units | A successful refresh preserves wallet units even if the displayed fiat value changes |
+| Offline assistant | Enable airplane mode and ask a sample question | The assistant returns a local response without a network connection |
+
+Record the commit, Android API level, device model and observed result for each check. Use fictional data in screenshots.
+
 ## Review
 
 See [technical audit and validation](docs/REVIEW.md). The fixes are not an independent security certification. Build, Android tests and runtime verification remain required.
