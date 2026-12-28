@@ -1,1 +1,24 @@
-# Apex-Pay-main (1)
+# Apex-Pay — Android fintech demonstration
+
+A Kotlin/Jetpack Compose prototype for synthetic wallets, transaction categorisation, currency-rate visualisation and scenario analysis. The source was restored from the supplied Apex-Pay archive (archive comment identifies `f9371b3c50e7febb2f2f688ba4874e31f7851d3a`); this is not the original Git history. This review is new work.
+
+**Demo only.** No real money, bank account, crypto settlement, identity verification, lending, gift-card payout or compliance provider is connected. Do not enter real financial or identity data. Security and biometric settings are illustrative, not validated controls. Revenue and adoption figures are scenario assumptions, not business results.
+
+## Architecture
+
+Compose screens → ApexViewModel → ApexRepository → Room DAO and local database. Market-data Retrofit clients retrieve public FX and crypto quotes. The assistant is offline; no user-entered chat or financial context is transmitted by that flow. Gemini client source is retained for reference only.
+
+## Run locally
+
+Open this project in Android Studio; install the SDK requested in `app/build.gradle.kts` (compile SDK 36 minor API 1) and a JDK/Gradle compatible with the declared AGP 9.1.1. The supplied archive has no Gradle wrapper. Generate and commit a verified wrapper using a compatible trusted Gradle installation. Then run:
+
+```sh
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest
+```
+
+The second command requires an emulator or physical device. No real credentials are needed for the demo. On a device with an older demo installation, clear app storage before use to remove previously stored example information; this deletes local demo data.
+
+## Review
+
+See [technical audit and validation](docs/REVIEW.md). The fixes are not an independent security certification. Build, Android tests and runtime verification remain required.
