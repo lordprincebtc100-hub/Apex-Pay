@@ -709,8 +709,11 @@ let retryReason = "Rate limit reached";
 async function readQuote(response) {
   const raw = response.headers.get("Retry-After");
   if (response.status === 429 || (response.status === 503 && raw !== null)) {
-    const until = raw && /^\d+$/.test(raw) ? Date.now()+Number(raw)*1000 : Date.parse(raw);
-    const next = Number.isFinite(until) && until>Date.now() ? until : Date.now()+60000;
+    const now = Date.now();
+    const delay = raw && /^\d+$/.test(raw) ? Number(raw) * 1000 : Date.parse(raw) - now;
+    // Even an unusually large numeric header must not disable quotes indefinitely.
+    const bounded = Math.min(86400000, Math.max(60000, Number.isNaN(delay) ? 60000 : delay));
+    const next = now + bounded;
     if (next >= retryAfter) {
       retryAfter = next;
       retryReason = response.status === 429 ? "Rate limit reached" : "Quote service temporarily unavailable";
@@ -719,11 +722,16 @@ async function readQuote(response) {
   if (!response.ok) throw Error("Quote provider unavailable");
   return response.json();
 }
+function quoteCooldownMessage() {
+  const seconds = Math.ceil((retryAfter - Date.now()) / 1000);
+  return seconds > 0 ? retryReason + ". Try again in " + seconds + " seconds." : "";
+}
 async function refreshRates() {
   let b = $("refresh"),
     info = $("rateInfo");
-  if(Date.now()<retryAfter){
-    info.textContent=retryReason+". Try again in "+Math.ceil((retryAfter-Date.now())/1000)+" seconds.";
+  const cooldown = quoteCooldownMessage();
+  if (cooldown) {
+    info.textContent = cooldown;
     return;
   }
   b.disabled = true;
@@ -733,7 +741,7 @@ async function refreshRates() {
       ? await fetch("/quotes", { signal: AbortSignal.timeout(12000) }).then(
           readQuote,
         )
-      : await Promise.all(
+      : await Promise.allSettled(
           [
             "https://open.er-api.com/v6/latest/USD",
             "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,tether&vs_currencies=ngn",
@@ -745,7 +753,11 @@ async function refreshRates() {
             });
             return readQuote(r);
           }),
-        );
+        ).then((results) => {
+          // Wait for both requests before showing the longest reported cooldown.
+          if (results.some((result) => result.status === "rejected")) throw Error("Quote provider unavailable");
+          return results.map((result) => result.value);
+        });
     const inputs = [fiat.rates.NGN, fiat.rates.GBP, fiat.rates.EUR,
       crypto.bitcoin.ngn, crypto.tether.ngn, crypto.ethereum.ngn];
     if (fiat.base_code !== "USD" || inputs.some(v => !Number.isFinite(v) || v <= 0))
@@ -773,7 +785,7 @@ async function refreshRates() {
     );
   } catch {
     info.textContent =
-      "Refresh unavailable. Your previous rates and balances are unchanged.";
+      ["Refresh unavailable.", quoteCooldownMessage(), "Your previous rates and balances are unchanged."].filter(Boolean).join(" ");
     b.disabled = false;
   }
 }
