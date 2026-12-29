@@ -17,3 +17,14 @@ Run `python -m unittest discover -s tests -v` from backend. In the deployed sand
 ## Pilot limits
 
 One monthly Checkout session per subject for this pilot. After expiry or cancellation use a fresh synthetic tester. If a request times out, check the Dashboard and stripe_ops before starting another. Replay the same form to reuse its operation key. Never reset the database to recover an uncertain payment. No production fulfilment, automatic reconciliation worker, remittance funding, connected account transfers, FX or Nigerian payouts. Obtain provider eligibility confirmation before using Stripe for any financial service. Keep personal transfers outside these flows.
+
+## Deployment and independent transport test
+
+Use one persistent Docker instance with the backend directory as build context and its Dockerfile. Route HTTPS to port 8080 and health checks to /healthz. Mount durable storage at /data writable by UID 10001, set APEX_DB_PATH=/data/apex.sqlite3 and restrict shell access. Keep TINK_SANDBOX_ENABLED=false for isolated billing tests. Supply the operator's approved OIDC configuration and tester allowlist through the hosting provider. Use a fresh random PORTAL_SESSION_SECRET with at least 32 bytes of entropy. Never copy a secrets file into the build context.
+
+1. Deploy with Stripe disabled to establish the HTTPS hostname. Register the portal callback /portal/oidc-return with the identity provider.
+2. Add payment_intent.succeeded to the sandbox snapshot event selection above, configure the matching secret and enable the Stripe portal. Check /portal/billing after sign-in.
+3. From the running backend container, run `python -m apexpay.stripe_probe sandbox-probe-001` with a fresh reference for each distinct test. This manual diagnostic uses Stripe's test Visa method to simulate GBP 1.00 without creating products, catalogue prices, subscriptions or transfers. It does not run on startup.
+4. The command verifies Stripe's response and waits up to 60 seconds for the corresponding signed event in the same SQLite database. If delivery times out, inspect the sandbox event, endpoint response and signing secret. Resend the original event and retry with the same reference within 24 hours. After that, reconcile manually before starting a new test.
+
+This checks payment and webhook transport only. Full hosted Checkout, invoice and subscription testing requires separate price configuration. Keep automatic tax disabled.
