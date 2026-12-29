@@ -1,0 +1,16 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as w:
+ b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ p=b.new_page();p.set_default_timeout(5000)
+ p.goto('http://127.0.0.1:8777');p.locator('#content .row').first.click()
+ with p.expect_download() as d:p.click('#dl')
+ assert 'DEMO ONLY' in d.value.path().read_text()
+ p.select_option('[name=cat]','2');p.click('dialog .solid');p.reload();assert 'Shopping' in p.inner_text('main')
+ def refresh():
+  p.locator('button',has_text='Rates').first.click();p.click('#refresh')
+ p.route('https://**/*',lambda r:r.abort());refresh();p.wait_for_selector('text=Refresh unavailable',timeout=2500);p.click('[aria-label=Close]');p.unroute('https://**/*')
+ def fake(r):
+  rates={'rates':dict(GBP=.8,EUR=.9,NGN=1400)} if 'open.er' in r.request.url else {x:{'ngn':1400} for x in ['bitcoin','ethereum','tether']}
+  r.fulfill(json=rates,headers={'Access-Control-Allow-Origin':'*'})
+ p.route('https://**/*',fake);before=p.evaluate('state.balances');refresh();p.wait_for_selector('text=Quotes refreshed');assert p.evaluate('state.balances')==before;assert p.evaluate('state.rates[1]')=='1400000000';print('receipt, category, offline failure and mock refresh pass')
+ b.close()

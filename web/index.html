@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src 'self' data:; style-src 'unsafe-inline' 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://open.er-api.com https://api.coingecko.com; base-uri 'none'; form-action 'none'">
+<title>Apex Pay · Demo wallet</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<aside><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40"><rect width="40" height="40" rx="13" fill="#163f34"/><path fill="#c5fa76" d="M6 30 18 9h6L12 30zm10 0 9-16 9 16h-7l-2-5-3 5z"/></svg>Apex<span>Pay</span></div>
+<nav id="nav"></nav><div id="aux"></div></aside>
+<main><header><h1 id="title"></h1><div class="flex"><span class="tag">Demo mode</span><button id="avatar" onclick="go(4)" aria-label="Demo settings">JD</button></div></header>
+<div id="alert" role="alert" hidden></div><div id="content"></div><footer>Simulation only · No real funds move. Use fictional details. Records stay in this browser.</footer></main>
+<dialog id="modal" aria-labelledby="heading"></dialog>
+<script src="app.js"></script></body></html>

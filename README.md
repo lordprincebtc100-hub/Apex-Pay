@@ -1,4 +1,8 @@
-# Apex-Pay — Android fintech demonstration
+# Apex-Pay — Android and web fintech demo
+
+The [web app](web/README.md) runs locally with Python 3.10 or later. From the repository root, run `python3 web/server.py` and open [Apex Pay](http://127.0.0.1:8788). The web and Android demos keep separate simulated balances.
+
+## Android app
 
 A Kotlin/Jetpack Compose prototype for synthetic wallets, transaction categorisation, currency-rate visualisation and scenario analysis. The source was restored from the supplied Apex-Pay archive (archive comment identifies `f9371b3c50e7febb2f2f688ba4874e31f7851d3a`); this is not the original Git history. This review is new work.
 
