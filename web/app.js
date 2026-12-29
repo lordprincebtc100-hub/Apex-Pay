@@ -705,11 +705,16 @@ function rates() {
   );
 }
 let retryAfter = 0;
+let retryReason = "Rate limit reached";
 async function readQuote(response) {
-  if (response.status === 429) {
-    const raw = response.headers.get("Retry-After");
+  const raw = response.headers.get("Retry-After");
+  if (response.status === 429 || (response.status === 503 && raw !== null)) {
     const until = raw && /^\d+$/.test(raw) ? Date.now()+Number(raw)*1000 : Date.parse(raw);
-    retryAfter = Math.max(retryAfter,Number.isFinite(until) && until>Date.now() ? until : Date.now()+60000);
+    const next = Number.isFinite(until) && until>Date.now() ? until : Date.now()+60000;
+    if (next >= retryAfter) {
+      retryAfter = next;
+      retryReason = response.status === 429 ? "Rate limit reached" : "Quote service temporarily unavailable";
+    }
   }
   if (!response.ok) throw Error("Quote provider unavailable");
   return response.json();
@@ -718,7 +723,7 @@ async function refreshRates() {
   let b = $("refresh"),
     info = $("rateInfo");
   if(Date.now()<retryAfter){
-    info.textContent="Rate limit reached. Try again in "+Math.ceil((retryAfter-Date.now())/1000)+" seconds.";
+    info.textContent=retryReason+". Try again in "+Math.ceil((retryAfter-Date.now())/1000)+" seconds.";
     return;
   }
   b.disabled = true;

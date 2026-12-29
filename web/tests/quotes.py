@@ -28,4 +28,15 @@ with sync_playwright() as w:
  def limited(r):
   calls.append(1);r.fulfill(status=429,headers={"Access-Control-Allow-Origin":"*","Retry-After":"60"})
  p.route("https://**/*",limited);refresh();p.wait_for_selector("text=Refresh unavailable");count=len(calls);p.click("#refresh");p.wait_for_selector("text=Rate limit reached");assert len(calls)==count
+ p.close()
+ # A local proxy can report temporary unavailability with a Retry-After.
+ p=b.new_page();p.set_default_timeout(5000);p.goto('http://127.0.0.1:8777')
+ proxy_calls=[]
+ def limited_proxy(r):
+  proxy_calls.append(1)
+  r.fulfill(status=503,headers={"Access-Control-Allow-Origin":"*","Retry-After":"120"})
+ p.route("https://**/*",limited_proxy)
+ refresh();p.wait_for_selector("text=Refresh unavailable")
+ count=len(proxy_calls)
+ p.click("#refresh");p.wait_for_selector("text=Quote service temporarily unavailable");assert len(proxy_calls)==count
  b.close()
