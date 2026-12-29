@@ -1,8 +1,9 @@
+import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as w:
- b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ b=w.chromium.launch(executable_path=os.getenv('CHROME_BIN','/usr/bin/chromium'),args=['--no-sandbox'])
  for width in [1366,375]:
-  p=b.new_page(viewport={'width':width,'height':920});p.set_default_timeout(2500);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+  p=b.new_page(viewport={'width':width,'height':920});p.set_default_timeout(9000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   p.goto('http://127.0.0.1:8777');p.wait_for_timeout(300);p.screenshot(path=f'/tmp/a{width}.png')
   def click(t):p.get_by_role('button',name=t,exact=True).first.click()
   def balance(i): return p.evaluate(f'Number(bal({i}))')

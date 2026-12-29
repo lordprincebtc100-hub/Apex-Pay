@@ -1,6 +1,7 @@
+import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as w:
- b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ b=w.chromium.launch(executable_path=os.getenv('CHROME_BIN','/usr/bin/chromium'),args=['--no-sandbox'])
  p=b.new_page();p.set_default_timeout(5000)
  p.goto('http://127.0.0.1:8777');p.locator('#content .row').first.click()
  with p.expect_download() as d:p.click('#dl')
@@ -13,4 +14,9 @@ with sync_playwright() as w:
   rates={'rates':dict(GBP=.8,EUR=.9,NGN=1400)} if 'open.er' in r.request.url else {x:{'ngn':1400} for x in ['bitcoin','ethereum','tether']}
   r.fulfill(json=rates,headers={'Access-Control-Allow-Origin':'*'})
  p.route('https://**/*',fake);before=p.evaluate('state.balances');refresh();p.wait_for_selector('text=Quotes refreshed');assert p.evaluate('state.balances')==before;assert p.evaluate('state.rates[1]')=='1400000000';print('receipt, category, offline failure and mock refresh pass')
+ p.click("[aria-label=Close]");p.unroute("https://**/*")
+ calls=[]
+ def limited(r):
+  calls.append(1);r.fulfill(status=429,headers={"Access-Control-Allow-Origin":"*","Retry-After":"60"})
+ p.route("https://**/*",limited);refresh();p.wait_for_selector("text=Refresh unavailable");count=len(calls);p.click("#refresh");p.wait_for_selector("text=Rate limit reached");assert len(calls)==count
  b.close()

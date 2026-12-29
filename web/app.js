@@ -255,14 +255,14 @@ const rateLabel = () =>
 const btn = (name, ico, action, style = "") =>
   '<button type="button" class="' +
   style +
-  '" onclick="' +
+  '" data-click="' +
   action +
   '">' +
   (ico ? icon(ico) : "") +
   name +
   "</button>";
 const link = (name, action) =>
-  '<button type="button" class="link" onclick="' +
+  '<button type="button" class="link" data-click="' +
   action +
   '">' +
   name +
@@ -282,7 +282,7 @@ function show(title, body, submit, fn) {
     "<form>" +
     heading(
       '<span id="heading">' + title + "</span>",
-      '<button type="button" aria-label="Close" onclick="modal.close()">' +
+      '<button type="button" aria-label="Close" data-click="close">' +
         icon("x") +
         "</button>",
     ) +
@@ -336,9 +336,9 @@ function hero() {
   return (
     '<section class="hero">' +
     art +
-    '<div class="spread"><div class="flex muted">Total balance<button aria-label="Toggle balance visibility" onclick="hidden=!hidden;render()">' +
+    '<div class="spread"><div class="flex muted">Total balance<button aria-label="Toggle balance visibility" data-click="toggleBalance">' +
     icon(hidden ? "eye-off" : "eye") +
-    '</button></div><div class="currency"><select aria-label="Display currency" onchange="base=+this.value;render()">' +
+    '</button></div><div class="currency"><select aria-label="Display currency" data-change="changeCurrency">' +
     option(codes.slice(0, 4), base) +
     "</select></div></div><h2>" +
     amount(total(base), base) +
@@ -360,7 +360,7 @@ function wallets(all = false) {
       .slice(0, all ? 7 : 4)
       .map(
         (c) =>
-          '<button type="button" class="row" onclick="wallet(' +
+          '<button type="button" class="row" data-click="wallet(' +
           c +
           ')">' +
           coin(c) +
@@ -407,7 +407,7 @@ function entries(list) {
     list
       .map(
         (t) =>
-          '<button type="button" class="row" onclick="receipt(' +
+          '<button type="button" class="row" data-click="receipt(' +
           t.id +
           ')"><span class="round ' +
           (t.kind === "Bill" ? "orange" : t.kind === "Send" ? "purple" : "") +
@@ -456,13 +456,13 @@ function swapBox(a = 0) {
   return (
     '<div class="box"><small>You pay</small><div class="spread"><input aria-label="Swap amount" id="qty" inputmode="decimal" value="' +
     (a === 0 ? "15000" : "1") +
-    '" oninput="quote()"><select aria-label="From currency" id="from" onchange="quote()">' +
+    '" data-input="quote()"><select aria-label="From currency" id="from" data-change="quote()">' +
     option(codes, a) +
-    '</select></div></div><button type="button" class="flip" aria-label="Reverse currencies" onclick="reverse()">' +
+    '</select></div></div><button type="button" class="flip" aria-label="Reverse currencies" data-click="reverse()">' +
     icon("arrow-down-up") +
-    '</button><div class="box"><small>You receive</small><div class="spread"><input id="out" aria-label="You receive" readonly><select id="to" aria-label="To currency" onchange="quote()">' +
+    '</button><div class="box"><small>You receive</small><div class="spread"><input id="out" aria-label="You receive" readonly><select id="to" aria-label="To currency" data-change="quote()">' +
     option(codes, a === 1 ? 0 : 1) +
-    '</select></div></div><p class="quote" id="quote"></p><button type="button" class="solid wide" id="swap" onclick="doSwap()">Review swap</button>'
+    '</select></div></div><p class="quote" id="quote"></p><button type="button" class="solid wide" id="swap" data-click="doSwap()">Review swap</button>'
   );
 }
 function quote() {
@@ -701,18 +701,32 @@ function rates() {
           .slice(1)
           .map((v, i) => [v, money(convert(unit(i + 1), i + 1, 0), 0)]),
       ) +
-      '<p id=rateInfo>Refresh requests public rates from ExchangeRate-API and CoinGecko. No wallet data is sent.</p><br><button type=button class="solid wide" id=refresh onclick="refreshRates()">Refresh quotes</button>',
+      '<p id=rateInfo>Refresh requests public rates from ExchangeRate-API and CoinGecko. No wallet data is sent.</p><br><button type=button class="solid wide" id=refresh data-click="refreshRates()">Refresh quotes</button>',
   );
+}
+let retryAfter = 0;
+async function readQuote(response) {
+  if (response.status === 429) {
+    const raw = response.headers.get("Retry-After");
+    const until = raw && /^\d+$/.test(raw) ? Date.now()+Number(raw)*1000 : Date.parse(raw);
+    retryAfter = Math.max(retryAfter,Number.isFinite(until) && until>Date.now() ? until : Date.now()+60000);
+  }
+  if (!response.ok) throw Error("Quote provider unavailable");
+  return response.json();
 }
 async function refreshRates() {
   let b = $("refresh"),
     info = $("rateInfo");
+  if(Date.now()<retryAfter){
+    info.textContent="Rate limit reached. Try again in "+Math.ceil((retryAfter-Date.now())/1000)+" seconds.";
+    return;
+  }
   b.disabled = true;
   info.textContent = "Fetching public quotes…";
   try {
     let [fiat, crypto] = document.body.dataset.quotes
       ? await fetch("/quotes", { signal: AbortSignal.timeout(12000) }).then(
-          (r) => r.json(),
+          readQuote,
         )
       : await Promise.all(
           [
@@ -724,8 +738,7 @@ async function refreshRates() {
               credentials: "omit",
               referrerPolicy: "no-referrer",
             });
-            if (!r.ok) throw Error();
-            return r.json();
+            return readQuote(r);
           }),
         );
     let f = fiat.rates,
@@ -902,7 +915,7 @@ function render() {
       "</div></div>";
   if (page === 2)
     body =
-      '<section><div class=tabs><input type=search id=query aria-label="Search activity" placeholder="Search activity" oninput="filterRows()"><select id=filter aria-label="Wallet filter" onchange="filterRows()"><option value="-1">All wallets</option>' +
+      '<section><div class=tabs><input type=search id=query aria-label="Search activity" placeholder="Search activity" data-input="filterRows()"><select id=filter aria-label="Wallet filter" data-change="filterRows()"><option value="-1">All wallets</option>' +
       option(codes, selected) +
       "</select>" +
       btn("Export CSV", "download", "csv()", "secondary") +
@@ -933,7 +946,7 @@ function render() {
         .join("") +
       "</section><section>" +
       heading("Business scenarios") +
-      '<p>Hypothetical projections, separate from your wallet.</p><label>Growth scenario<select id=scenario onchange="updateScenario()">' +
+      '<p>Hypothetical projections, separate from your wallet.</p><label>Growth scenario<select id=scenario data-change="updateScenario()">' +
       option(["Conservative", "Base", "Aggressive"], 1) +
       "</select></label><div id=projection></div></section></div>";
   }
@@ -947,3 +960,23 @@ function render() {
   if (page === 3) updateScenario();
 }
 render();
+
+// Dispatch only known UI actions. No attribute is executed as JavaScript.
+const controls = new Map(Object.entries({
+  go, pay, wallet, receipt, swapDialog, rates, assistant, reverse, doSwap,
+  refreshRates, freeze, resetDemo, csv, quote, filterRows, updateScenario,
+  close:()=>modal.close(),
+  toggleBalance:()=>{hidden=!hidden;render()}
+}));
+for(const kind of ["click","change","input"]){
+  document.addEventListener(kind,event=>{
+    const target=event.target.closest("[data-"+kind+"]");
+    if(!target)return;
+    const command=target.dataset[kind];
+    if(command==="changeCurrency"){base=Number(target.value);render();return}
+    const parts=/^([a-zA-Z]+)(?:\((\d+(?:,\d+)?)?\))?$/.exec(command);
+    if(!parts)return;
+    const args=parts[2]?parts[2].split(",").map(Number):[];
+    controls.get(parts[1])?.(...args);
+  });
+}

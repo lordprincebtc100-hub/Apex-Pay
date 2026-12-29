@@ -10,7 +10,7 @@
 - Add guardrail and projection tests; repair app label/package assertions and remove obsolete screenshot scaffold.
 
 ## Remaining work
-- Build and execute Android/JUnit tests on a configured Android toolchain. This environment has Java but no Android SDK, Gradle or Kotlin compiler. No APK or device test has been produced.
+- Check the Demo verification workflow for debug build, unit tests and lint. Physical device tests and independent review remain required.
 - Replace Double balance and rate representations with exact currency minor units or explicit decimal precision and add a genuine immutable double-entry ledger with idempotency.
 - Separate the oversized Compose screen file and ViewModel; add integration tests for concurrent transfers, rollback, migration and network failure.
 - Replace demo security settings with verified controls, remove unnecessary permission/data flows, review existing local storage on upgrade and audit all UX copy.

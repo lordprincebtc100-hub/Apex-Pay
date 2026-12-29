@@ -17,3 +17,7 @@ Data is unencrypted and specific to your browser profile and origin. Use one tab
 ## Tests
 
 With Python Playwright and Chromium installed at /usr/bin/chromium, run tests/flows.py and tests/quotes.py against a static server started with python3 -m http.server 8777 --bind 127.0.0.1 in this directory. tests/live.py uses server.py and requires internet access.
+
+## Distribution boundary
+
+Use a dedicated demo origin and fictional data. Keep the demo label visible. Test blocked storage and provider outages before demonstrations. The browser honours HTTP 429 retry delays during the session, defaulting to one minute when no usable delay is exposed. There is no shared quota manager, authentication or settlement service. A passing browser test does not authorize use with funds or identity information.

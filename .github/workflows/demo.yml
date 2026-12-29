@@ -13,8 +13,24 @@ jobs:
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
         with:
           gradle-version: '9.3.1'
-      - run: gradle --no-configuration-cache :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - run: gradle --continue --no-configuration-cache :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - working-directory: web
+        run: |
+          python3 -m pip install playwright==1.56.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          python3 -m http.server 8777 --bind 127.0.0.1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          python3 tests/flows.py
+          python3 tests/quotes.py

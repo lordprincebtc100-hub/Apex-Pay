@@ -14,11 +14,11 @@ Compose screens → ApexViewModel → ApexRepository → Room DAO and local data
 
 ## Run locally
 
-Open this project in Android Studio; install the SDK requested in `app/build.gradle.kts` (compile SDK 36 minor API 1) and a JDK/Gradle compatible with the declared AGP 9.1.1. The supplied archive has no Gradle wrapper. Generate and commit a verified wrapper using a compatible trusted Gradle installation. Then run:
+Open this project in Android Studio; install the SDK requested in `app/build.gradle.kts` (compile SDK 36 minor API 1) and a JDK/Gradle compatible with the declared AGP 9.1.1. The supplied archive has no Gradle wrapper. CI uses JDK 21 for API 36 Robolectric and Gradle 9.3.1. With that Gradle installation run the commands below, or generate a verified wrapper first and use ./gradlew.
 
 ```sh
-./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
-./gradlew :app:connectedDebugAndroidTest
+gradle --no-configuration-cache :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+gradle --no-configuration-cache :app:connectedDebugAndroidTest
 ```
 
 The second command requires an emulator or physical device. No real credentials are needed for the demo. On a device with an older demo installation, clear app storage before use to remove previously stored example information; this deletes local demo data.
