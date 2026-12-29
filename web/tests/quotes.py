@@ -34,7 +34,7 @@ with sync_playwright() as w:
  proxy_calls=[]
  def limited_proxy(r):
   proxy_calls.append(1)
-  r.fulfill(status=503,headers={"Access-Control-Allow-Origin":"*","Retry-After":"120"})
+  r.fulfill(status=503,headers={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Retry-After","Retry-After":"120"})
  p.route("https://**/*",limited_proxy)
  refresh();p.wait_for_selector("text=Refresh unavailable")
  count=len(proxy_calls)
