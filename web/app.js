@@ -741,6 +741,10 @@ async function refreshRates() {
             return readQuote(r);
           }),
         );
+    const inputs = [fiat.rates.NGN, fiat.rates.GBP, fiat.rates.EUR,
+      crypto.bitcoin.ngn, crypto.tether.ngn, crypto.ethereum.ngn];
+    if (fiat.base_code !== "USD" || inputs.some(v => !Number.isFinite(v) || v <= 0))
+      throw Error("Invalid provider data");
     let f = fiat.rates,
       values = [
         1,

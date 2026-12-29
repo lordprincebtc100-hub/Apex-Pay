@@ -51,3 +51,7 @@ Record the commit, Android API level, device model and observed result for each 
 ## Review
 
 See [technical audit and validation](docs/REVIEW.md). The fixes are not an independent security certification. Build, Android tests and runtime verification remain required.
+
+## Quote resilience
+
+The optional local web server caches complete USD and NGN quote pairs for five minutes and pauses refreshes for a minute after a provider error. Invalid quotes leave the prior wallet state untouched. Displayed prices are indicative and unsuitable for settlement. Run `cd web && python3 -m unittest discover -s tests` for offline provider tests.

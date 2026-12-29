@@ -11,9 +11,18 @@ with sync_playwright() as w:
   p.locator('button',has_text='Rates').first.click();p.click('#refresh')
  p.route('https://**/*',lambda r:r.abort());refresh();p.wait_for_selector('text=Refresh unavailable',timeout=2500);p.click('[aria-label=Close]');p.unroute('https://**/*')
  def fake(r):
-  rates={'rates':dict(GBP=.8,EUR=.9,NGN=1400)} if 'open.er' in r.request.url else {x:{'ngn':1400} for x in ['bitcoin','ethereum','tether']}
+  rates={'base_code':'USD','rates':dict(GBP=.8,EUR=.9,NGN=1400)} if 'open.er' in r.request.url else {x:{'ngn':1400} for x in ['bitcoin','ethereum','tether']}
   r.fulfill(json=rates,headers={'Access-Control-Allow-Origin':'*'})
  p.route('https://**/*',fake);before=p.evaluate('state.balances');refresh();p.wait_for_selector('text=Quotes refreshed');assert p.evaluate('state.balances')==before;assert p.evaluate('state.rates[1]')=='1400000000';print('receipt, category, offline failure and mock refresh pass')
+ p.click("[aria-label=Close]");p.unroute("https://**/*")
+ def malformed(r):
+  if "open.er" in r.request.url:
+   r.fulfill(json={"base_code":"USD","rates":{"NGN":"1400","GBP":1,"EUR":1}},headers={"Access-Control-Allow-Origin":"*"})
+  else: fake(r)
+ p.route("https://**/*",malformed)
+ before=p.evaluate("[state.balances,state.rates,state.stamp]")
+ refresh();p.wait_for_selector("text=Refresh unavailable")
+ assert p.evaluate("[state.balances,state.rates,state.stamp]")==before
  p.click("[aria-label=Close]");p.unroute("https://**/*")
  calls=[]
  def limited(r):
