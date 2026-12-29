@@ -54,13 +54,19 @@ def install_portal(app,store,provider,auth,env=os.environ):
         fields={key:values[0] for key,values in parse_qs(data.decode("utf-8"),max_num_fields=12).items()}
         if not secrets.compare_digest(fields.get("csrf",""),token(req)): raise HTTPException(403,"Invalid form token")
         return fields
+    billing_link = ""
+    if env.get("STRIPE_SANDBOX_ENABLED") == "true":
+        from .billing import install
+        install(app, store, owner, csrf, form, page, env)
+        billing_link = '<p><a href="/portal/billing">Stripe sandbox · Platform services</a></p>'
+
     @app.get("/portal",response_class=HTMLResponse)
     def home(req:Request):
         if req.session.get("sub") not in allowed:
             return page("Sandbox sign in",'<p>Access is restricted to approved testers.</p><a class="action" href="/portal/login">Sign in</a>')
         return page("Indicative remittance quote",f"""<form method="post" action="/portal/quote">{csrf(req)}
 <label>Send amount in GBP pence (100 = £1.00)</label><input name="send_pence" type="number" min="100" max="100000" required>
-<button>Get quote</button></form><form method="post" action="/portal/logout">{csrf(req)}<button>Sign out</button></form>""")
+<button>Get quote</button></form>{billing_link}<form method="post" action="/portal/logout">{csrf(req)}<button>Sign out</button></form>""")
     @app.get("/portal/login")
     def login(req:Request):
         req.session.clear()
