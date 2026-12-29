@@ -54,4 +54,4 @@ See [technical audit and validation](docs/REVIEW.md). The fixes are not an indep
 
 ## Quote resilience
 
-The optional local web server caches complete USD and NGN quote pairs for five minutes and pauses refreshes for a minute after a provider error. Invalid quotes leave the prior wallet state untouched. Displayed prices are indicative and unsuitable for settlement. Run `cd web && python3 -m unittest discover -s tests` for offline provider tests.
+The optional local web server caches complete USD and NGN quote pairs for five minutes and pauses refreshes after provider errors, using a bounded one-minute to 24-hour cooldown when upstream rate-limit or outage responses provide Retry-After. Invalid quotes leave the prior wallet state untouched. Displayed prices are indicative and unsuitable for settlement. Run `cd web && python3 -m unittest discover -s tests` for offline provider tests.

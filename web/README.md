@@ -20,4 +20,19 @@ With Python Playwright and Chromium installed at /usr/bin/chromium, run tests/fl
 
 ## Distribution boundary
 
-Use a dedicated demo origin and fictional data. Keep the demo label visible. Test blocked storage and provider outages before demonstrations. The browser honours HTTP 429 retry delays during the session, defaulting to one minute when no usable delay is exposed. There is no shared quota manager, authentication or settlement service. A passing browser test does not authorize use with funds or identity information.
+Use a dedicated demo origin and fictional data. Keep the demo label visible. Test blocked storage and provider outages before demonstrations. The browser honours HTTP 429 and HTTP 503 with Retry-After during the session, displays the retry delay on the first failure, and bounds its cooldown to one minute through 24 hours. The local quote proxy honours upstream 429/503 Retry-After seconds or HTTP dates, using a bounded one-minute to 24-hour cooldown and forwarding the remaining delay to callers; expired cached data is not returned during failed refreshes. No quote is valid for real settlement. There is no shared quota manager, authentication or settlement service. A passing browser test does not authorize use with funds or identity information.
+
+### Synthetic customer acceptance checklist
+
+Use only invented wallet and receipt data, never real bank, card, identity or payment information. These criteria are proposed tests, not observed customer outcomes.
+
+| Scenario | Expected result |
+| --- | --- |
+| Valid quote refresh | Both provider responses validate as one pair; wallet units are unchanged. |
+| Malformed or unavailable provider | Current wallet units and previous indicative rate timestamp remain unchanged. |
+| Rate limit or outage with Retry-After | Repeated clicks during the cooldown do not send another quote request; retry is available after the delay. |
+| Local receipt download | Receipt visibly says DEMO ONLY; neither receipt nor callback proves a real transfer. |
+| Account separation | The browser demo has no account-based isolation. Signed-in sandbox testing is a separate release gate: two synthetic identities must not see one another's records, and signed-out access must fail. |
+| Reconcile status | A separate sandbox test must distinguish simulated collection, unknown/failed states and payout; duplicate callbacks must not create a second transaction. No Nigerian payout is represented by this browser demonstration. |
+
+Record build commit, browser/version, test case, observed pass/fail, task completion time and consent for any feedback. Do not report usage or customer adoption from this automated checklist.
