@@ -16,9 +16,10 @@ describe("waitlist validation", () => {
     expect(() => normalizeEmail("not-an-email")).toThrow(/valid email/i);
   });
 
-  it("keeps the waitlist open locally and closed on a published host by default", () => {
-    expect(publicWaitlistEnabled({ NODE_ENV: "test" })).toBe(true);
+  it("stays off unless ALLOW_PUBLIC_WAITLIST is set explicitly", () => {
+    expect(publicWaitlistEnabled({ NODE_ENV: "test" })).toBe(false);
     expect(publicWaitlistEnabled({ NODE_ENV: "test", CURSOR_APP_ID: "app_123" })).toBe(false);
+    expect(publicWaitlistEnabled({ NODE_ENV: "test", ALLOW_PUBLIC_WAITLIST: "true" })).toBe(true);
     expect(
       publicWaitlistEnabled({
         NODE_ENV: "test",

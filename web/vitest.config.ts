@@ -13,6 +13,7 @@ export default defineConfig({
     testTimeout: 30_000,
     env: {
       ALLOW_PUBLIC_REGISTER: "true",
+      ALLOW_PUBLIC_WAITLIST: "true",
     },
   },
 });

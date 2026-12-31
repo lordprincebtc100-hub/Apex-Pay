@@ -29,7 +29,7 @@ See `docs/openapi.yaml`. Important rules:
 ## Done
 
 - Marketing pages: home, features, about, contact, privacy, terms, sandbox disclaimer.
-- Waitlist signup works in local development. Published hosts hide the form, show “Waitlist opening soon”, and refuse `POST /api/v1/waitlist` unless `ALLOW_PUBLIC_WAITLIST` is true.
+- Waitlist signup stays off unless `ALLOW_PUBLIC_WAITLIST` is set. Local `npm run dev` and the test setup set that flag. Without it, the form is hidden, the page shows “Waitlist opening soon”, and `POST /api/v1/waitlist` returns 403.
 - About credits Prince Festus, Founder, and states that Apex Pay is a Lumina Tech product.
 - Sandbox wallet flows: onboarding, balances, add test funds, send/receive, activity, indicative FX, CSV statement.
 - Ledger tests for double-entry, idempotency, concurrency and reversals.
@@ -51,7 +51,7 @@ See `docs/openapi.yaml`. Important rules:
 # PostgreSQL database named apex_pay, then:
 cd web
 npm ci
-ALLOW_PUBLIC_REGISTER=true DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/apex_pay npm run dev
+ALLOW_PUBLIC_REGISTER=true ALLOW_PUBLIC_WAITLIST=true DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/apex_pay npm run dev
 ```
 
 Open `http://127.0.0.1:3000`. The wallet is at `/app`.

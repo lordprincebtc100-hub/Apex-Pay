@@ -8,8 +8,7 @@ import { sql } from "./db";
 const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 
 export function publicWaitlistEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  // Local development keeps the form. Published hosts stay closed unless the flag is on.
-  if ((env.CURSOR_APP_ID ?? "").trim() === "") return true;
+  // Off unless ALLOW_PUBLIC_WAITLIST is set explicitly, including on local hosts.
   const flag = (env.ALLOW_PUBLIC_WAITLIST ?? "").trim().toLowerCase();
   return flag === "true" || flag === "1" || flag === "on";
 }
