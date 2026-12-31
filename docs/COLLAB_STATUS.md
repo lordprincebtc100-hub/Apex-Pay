@@ -31,7 +31,7 @@ See `docs/openapi.yaml`. Important rules:
 - Marketing pages: home, features, about, contact, privacy, terms, sandbox disclaimer.
 - Waitlist signup stays off unless `ALLOW_PUBLIC_WAITLIST` is set. Local `npm run dev` and the test setup set that flag. Without it, the form is hidden, the page shows “Waitlist opening soon”, and `POST /api/v1/waitlist` returns 403.
 - About credits Prince Festus, Founder, and states that Apex Pay is a Lumina Tech product.
-- Sandbox wallet flows: onboarding, balances, add test funds, send/receive, activity, indicative FX, CSV statement.
+- Sandbox wallet flows: onboarding, balances, add test funds, send/receive, activity, sandbox FX, CSV statement.
 - Ledger tests for double-entry, idempotency, concurrency and reversals.
 - Android thin client with application id `com.luminatech.apexpay` (changeable).
 

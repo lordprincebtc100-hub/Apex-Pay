@@ -25,7 +25,7 @@ export default function TermsPage() {
         </p>
         <h2>No reliance</h2>
         <p>
-          Quotes are indicative sandbox figures. Statements describe test ledger entries.
+          FX uses fixed fictional rates, not quotes. Statements describe test ledger entries.
           Features marked not available are switched off.
         </p>
         <h2>Availability</h2>

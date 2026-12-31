@@ -15,11 +15,21 @@ import {
 import { fundSandbox, getTransactionForUser, transfer } from "../src/server/ledger";
 import { assertSandboxStartup, loadAdapters } from "../src/server/adapters";
 import { consumeRateLimit } from "../src/server/rate-limit";
+import { parseMinorTotal } from "../src/server/money";
 
 const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
 if (process.env.REQUIRE_POSTGRES === "true" && !hasDb) {
   throw new Error("Postgres is required for the backend suite");
 }
+
+describe("summed minor-unit totals", () => {
+  it("refuses a summed total above 2^53 instead of rounding it through Number()", () => {
+    const unsafe = "9007199254740993";
+    expect(String(Number(unsafe))).not.toBe(unsafe);
+    expect(() => parseMinorTotal(unsafe)).toThrow(/safe integer/i);
+    expect(parseMinorTotal("9007199254740991")).toBe(9007199254740991);
+  });
+});
 
 describe("password hashing", () => {
   it("hashes with bcrypt and never stores the password", async () => {

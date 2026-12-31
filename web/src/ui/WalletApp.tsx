@@ -163,7 +163,7 @@ export function WalletApp() {
           idempotency_key: key(),
         }),
       });
-      setNotice(`Indicative sandbox swap quoted ${money(quote.quote.receive_minor, quote.quote.to)}.`);
+      setNotice(`Fixed fictional rates, not quotes. Swap received ${money(quote.quote.receive_minor, quote.quote.to)}.`);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Swap failed");
@@ -284,8 +284,8 @@ export function WalletApp() {
 
       {tab === "Exchange" ? (
         <form className="card" onSubmit={onSwap}>
-          <h2>Indicative FX</h2>
-          <p className="muted">Quotes are a fixed sandbox table, not a live market.</p>
+          <h2>Sandbox FX</h2>
+          <p className="muted">Fixed fictional rates, not quotes.</p>
           <label htmlFor="from">From</label>
           <select id="from" name="from" defaultValue="GBP">
             {me.wallets.map((wallet) => (

@@ -62,7 +62,7 @@ Point a debug build at a reachable API with `-PapexApiBaseUrl=https://your-host`
 - This is not a certified payment system and has no regulated partner.
 - A private published website is reachable only after platform sign-in. The Android client needs a separately reachable API host to share that deployed ledger.
 - Rate limiting is application-level, not a dedicated edge WAF.
-- Indicative FX uses a fixed sandbox table.
+- Sandbox FX uses fixed fictional rates, not quotes.
 - Demo handles and the local database password in developer docs are for sandbox use only.
 - Dependency review is part of the pull request; it is not a full penetration test.
 - Waitlist emails are stored so the owner can contact people about Apex Pay. See the privacy notice.

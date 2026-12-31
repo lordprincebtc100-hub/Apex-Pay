@@ -92,12 +92,12 @@ paths:
         "200": { description: Reversal posted }
   /quotes:
     get:
-      summary: Indicative sandbox FX quote
+      summary: Fixed fictional rates, not quotes
       responses:
         "200": { description: Quote }
   /swaps:
     post:
-      summary: Convert sandbox balances using the indicative table
+      summary: Convert sandbox balances using fixed fictional rates, not quotes
       responses:
         "200": { description: Swap posted }
   /statements:

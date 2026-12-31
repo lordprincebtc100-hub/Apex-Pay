@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { adapters } from "./adapters";
 import { DAILY_SEND_LIMIT_MINOR, TRANSFER_FEE_MINOR, type Currency } from "./config";
 import { sql, withTransaction } from "./db";
-import { assertCurrency, assertPositiveMinor } from "./money";
+import { assertCurrency, assertPositiveMinor, parseMinorTotal } from "./money";
 import { ensureSystemAccounts, ensureUserWallets, getUserByHandle } from "./users";
 
 export type JournalLine = {
@@ -38,7 +38,7 @@ export async function accountBalance(userId: string, currency: string): Promise<
      where a.owner_user_id = $1 and a.currency = $2 and a.kind = 'user_wallet'`,
     [userId, currency],
   );
-  return Number(rows[0]?.balance ?? "0");
+  return parseMinorTotal(rows[0]?.balance ?? "0");
 }
 
 export async function listWallets(userId: string) {
@@ -54,7 +54,7 @@ export async function listWallets(userId: string) {
   );
   return rows.map((row) => ({
     currency: row.currency,
-    balance_minor: Number(row.balance),
+    balance_minor: parseMinorTotal(row.balance),
   }));
 }
 
@@ -73,7 +73,7 @@ export async function rebuildBalances() {
      group by a.id
      order by a.code`,
   );
-  return rows.map((row) => ({ ...row, balance_minor: Number(row.balance_minor) }));
+  return rows.map((row) => ({ ...row, balance_minor: parseMinorTotal(row.balance_minor) }));
 }
 
 export async function postJournal(input: {
@@ -102,22 +102,25 @@ export async function postJournal(input: {
   }
 
   return withTransaction(async (tx) => {
-    const existing = await tx.query<PostedTx>(
-      `select id, kind, memo, created_at::text as created_at
-       from journal_transactions
-       where idempotency_scope = $1 and idempotency_key = $2`,
-      [input.idempotencyScope, input.idempotencyKey],
-    );
-    if (existing.rows[0]) {
-      const posted = await tx.query<{ memo: string; kind: string }>(
-        "select memo, kind from journal_transactions where id = $1",
-        [existing.rows[0].id],
+    await tx.query("select pg_advisory_xact_lock(hashtextextended($1 || chr(31) || $2, 0))", [
+      input.idempotencyScope,
+      input.idempotencyKey,
+    ]);
+    const replayExisting = async () => {
+      const existing = await tx.query<PostedTx & { kind: string; memo: string }>(
+        `select id, kind, memo, created_at::text as created_at
+         from journal_transactions
+         where idempotency_scope = $1 and idempotency_key = $2`,
+        [input.idempotencyScope, input.idempotencyKey],
       );
-      if (posted.rows[0]?.kind !== input.kind || posted.rows[0]?.memo !== input.memo) {
+      if (!existing.rows[0]) return null;
+      if (existing.rows[0].kind !== input.kind || existing.rows[0].memo !== input.memo) {
         throw new Error("Idempotency key reused with a different payload");
       }
       return existing.rows[0];
-    }
+    };
+    const early = await replayExisting();
+    if (early) return early;
 
     const accountIds = [...new Set(input.lines.map((line) => line.accountId))].sort();
     const locked = await tx.query<AccountRow>(
@@ -129,6 +132,8 @@ export async function postJournal(input: {
       [accountIds],
     );
     if (locked.rows.length !== accountIds.length) throw new Error("Unknown ledger account");
+    const afterAccounts = await replayExisting();
+    if (afterAccounts) return afterAccounts;
     if (input.afterLock) await input.afterLock(tx);
 
     for (const account of locked.rows) {
@@ -140,7 +145,7 @@ export async function postJournal(input: {
       const delta = input.lines
         .filter((line) => line.accountId === account.id)
         .reduce((acc, line) => acc + line.amountMinor, 0);
-      if (Number(sum.rows[0]?.balance ?? "0") + delta < 0) {
+      if (parseMinorTotal(sum.rows[0]?.balance ?? "0") + delta < 0) {
         throw new Error("Insufficient sandbox funds");
       }
     }
@@ -174,17 +179,9 @@ export async function postJournal(input: {
       throw error;
     }
     if (!inserted.rows[0]) {
-      const replay = await tx.query<PostedTx>(
-        `select id, kind, memo, created_at::text as created_at
-         from journal_transactions
-         where idempotency_scope = $1 and idempotency_key = $2`,
-        [input.idempotencyScope, input.idempotencyKey],
-      );
-      if (!replay.rows[0]) throw new Error("Idempotency replay failed");
-      if (replay.rows[0].kind !== input.kind || replay.rows[0].memo !== input.memo) {
-        throw new Error("Idempotency key reused with a different payload");
-      }
-      return replay.rows[0];
+      const replay = await replayExisting();
+      if (!replay) throw new Error("Idempotency replay failed");
+      return replay;
     }
     for (const line of input.lines) {
       await tx.query(
@@ -203,12 +200,7 @@ export async function postJournal(input: {
         JSON.stringify({ memo: input.memo, idempotency_key: input.idempotencyKey }),
       ],
     );
-    return {
-      id: txId,
-      kind: input.kind,
-      memo: input.memo,
-      created_at: new Date().toISOString(),
-    };
+    return inserted.rows[0];
   });
 }
 
@@ -296,7 +288,7 @@ export async function transfer(
            and a.currency = $2 and e.amount_minor < 0 and t.created_at > now() - interval '1 day'`,
         [fromUserId, currency],
       );
-      if (Number(sentToday.rows[0]?.total ?? "0") + amount > DAILY_SEND_LIMIT_MINOR[currency]) {
+      if (parseMinorTotal(sentToday.rows[0]?.total ?? "0") + amount > DAILY_SEND_LIMIT_MINOR[currency]) {
         throw new Error("Daily sandbox send limit exceeded");
       }
     },
@@ -385,69 +377,52 @@ export async function reverseTransaction(
     reversesId: txId,
     lines: entries.map((entry) => ({
       accountId: entry.account_id,
-      amountMinor: -Number(entry.amount_minor),
+      amountMinor: -parseMinorTotal(entry.amount_minor),
       currency: entry.currency,
     })),
   });
 }
 
-const INDICATIVE_RATES: Record<string, number> = {
-  "GBP:NGN": 1800_00,
-  "GBP:USD": 1_27,
-  "GBP:EUR": 1_16,
-  "USD:GBP": 79,
-  "USD:NGN": 1417_00,
-  "USD:EUR": 92,
-  "EUR:GBP": 86,
-  "EUR:USD": 1_09,
-  "EUR:NGN": 1550_00,
-  "NGN:GBP": 1,
-  "NGN:USD": 1,
-  "NGN:EUR": 1,
+export const FX_RATE_LABEL = "fixed fictional rates, not quotes";
+const FX_SPREAD_BPS = 25n;
+const GBP_FRACTION: Record<Currency, { num: bigint; den: bigint }> = {
+  GBP: { num: 1n, den: 1n },
+  USD: { num: 127n, den: 100n },
+  EUR: { num: 116n, den: 100n },
+  NGN: { num: 1800n, den: 1n },
 };
 
 export function quoteFx(fromRaw: string, toRaw: string, amountRaw: number) {
   const from = assertCurrency(fromRaw);
   const to = assertCurrency(toRaw);
   const amount = assertPositiveMinor(amountRaw);
-  if (from === to) {
-    return {
-      from,
-      to,
-      send_minor: amount,
-      receive_minor: amount,
-      rate_display: "1",
-      indicative: true,
-      sandbox: true,
-    };
-  }
-  const receive = convertMinor(from, to, amount);
+  const receive = from === to ? amount : convertMinor(from, to, amount);
   return {
     from,
     to,
     send_minor: amount,
     receive_minor: receive,
     rate_display: `${receive}/${amount}`,
-    indicative: true,
+    label: FX_RATE_LABEL,
     sandbox: true,
     source: "sandbox_fixed_table",
   };
 }
 
-function convertMinor(from: Currency, to: Currency, amount: number): number {
-  if (from === "GBP" && to === "NGN") return amount * 1800;
-  if (from === "NGN" && to === "GBP") return Math.trunc(amount / 1800);
-  if (from === "GBP" && to === "USD") return Math.trunc((amount * 127) / 100);
-  if (from === "USD" && to === "GBP") return Math.trunc((amount * 100) / 127);
-  if (from === "GBP" && to === "EUR") return Math.trunc((amount * 116) / 100);
-  if (from === "EUR" && to === "GBP") return Math.trunc((amount * 100) / 116);
-  if (from === "USD" && to === "EUR") return Math.trunc((amount * 92) / 100);
-  if (from === "EUR" && to === "USD") return Math.trunc((amount * 100) / 92);
-  if (from === "USD" && to === "NGN") return amount * 1417;
-  if (from === "NGN" && to === "USD") return Math.trunc(amount / 1417);
-  if (from === "EUR" && to === "NGN") return amount * 1550;
-  if (from === "NGN" && to === "EUR") return Math.trunc(amount / 1550);
-  return amount;
+export function convertMinor(from: Currency, to: Currency, amount: number): number {
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    throw new Error("Amount must be a positive integer");
+  }
+  const source = GBP_FRACTION[from];
+  const target = GBP_FRACTION[to];
+  const numerator = BigInt(amount) * target.num * source.den * (10_000n - FX_SPREAD_BPS);
+  const denominator = target.den * source.num * 10_000n;
+  const receive = numerator / denominator;
+  if (receive <= 0n) throw new Error("Amount too small to convert");
+  if (receive > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error("Converted amount is outside the safe integer range");
+  }
+  return Number(receive);
 }
 
 export async function swapFx(

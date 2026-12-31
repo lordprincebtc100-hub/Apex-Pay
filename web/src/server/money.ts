@@ -14,6 +14,15 @@ export function assertMinor(amount: unknown): number {
   return amount;
 }
 
+export function parseMinorTotal(value: string): number {
+  if (!/^-?\d+$/.test(value)) throw new Error("Ledger total is not an integer");
+  const total = BigInt(value);
+  if (total > BigInt(Number.MAX_SAFE_INTEGER) || total < BigInt(Number.MIN_SAFE_INTEGER)) {
+    throw new Error("Ledger total is outside the safe integer range");
+  }
+  return Number(total);
+}
+
 export function assertPositiveMinor(amount: unknown): number {
   const value = assertMinor(amount);
   if (value <= 0) throw new Error("Amount must be a positive integer");

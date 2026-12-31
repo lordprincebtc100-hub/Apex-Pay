@@ -12,6 +12,8 @@ import {
   listTransactions,
   rebuildBalances,
   reverseTransaction,
+  convertMinor,
+  quoteFx,
   swapFx,
   transfer,
 } from "../src/server/ledger";
@@ -169,6 +171,74 @@ describe.skipIf(!hasDb)("sandbox ledger", () => {
     expect(wallet?.balance_minor).toBeGreaterThan(2_147_483_647);
     const detail = await getTransactionForUser(alice.id, swapped.id);
     expect(detail.entries.some((entry) => Math.abs(Number(entry.amount_minor)) > 2_147_483_647)).toBe(true);
+  });
+
+  it("keeps a currency cycle from ending above its start", async () => {
+    const start = 100_000_000;
+    const eur = convertMinor("USD", "EUR", start);
+    const ngn = convertMinor("EUR", "NGN", eur);
+    const back = convertMinor("NGN", "USD", ngn);
+    expect(back).toBeLessThanOrEqual(start);
+  });
+
+  it("keeps a round trip at or below the starting amount", async () => {
+    const start = 10_000;
+    const usd = convertMinor("GBP", "USD", start);
+    const back = convertMinor("USD", "GBP", usd);
+    expect(back).toBeLessThanOrEqual(start);
+  });
+
+  it("refuses a swap whose output is zero", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    await fundSandbox(alice.id, "NGN", 1, "fund-dust");
+    expect(() => quoteFx("NGN", "GBP", 1)).toThrow(/too small|zero/i);
+    await expect(swapFx(alice.id, "NGN", "GBP", 1, "swap-dust")).rejects.toThrow(/too small|zero/i);
+    expect(await accountBalance(alice.id, "NGN")).toBe(1);
+  });
+
+  it("keeps cap-sized conversions inside the safe integer range", () => {
+    for (const from of ["GBP", "USD", "EUR", "NGN"] as const) {
+      for (const to of ["GBP", "USD", "EUR", "NGN"] as const) {
+        if (from === to) continue;
+        const quote = quoteFx(from, to, 100_000_000);
+        expect(Number.isSafeInteger(quote.receive_minor)).toBe(true);
+        expect(quote.receive_minor).toBeGreaterThan(0);
+        expect(quote.label).toBe("fixed fictional rates, not quotes");
+      }
+    }
+  });
+
+  it("replays four concurrent same-key sends after the daily limit is reached", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    await createPasswordUser("bob", "correct-horse-battery", "Bob");
+    await fundSandbox(alice.id, "GBP", 50_000, "fund-limit-replay");
+    await transfer(alice.id, "bob", "GBP", 40_000, "limit-prior");
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => transfer(alice.id, "bob", "GBP", 10_000, "same-limit-key")),
+    );
+    expect(new Set(results.map((row) => row.id)).size).toBe(1);
+    const rows = await sql<{ n: string }>(
+      "select count(*)::text as n from journal_transactions where idempotency_key = $1",
+      ["same-limit-key"],
+    );
+    expect(rows[0]?.n).toBe("1");
+    expect(await accountBalance(alice.id, "GBP")).toBe(0);
+  });
+
+  it("replays four concurrent same-key sends against an exact balance", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    const bob = await createPasswordUser("bob", "correct-horse-battery", "Bob");
+    await fundSandbox(alice.id, "GBP", 10_000, "fund-balance-replay");
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => transfer(alice.id, "bob", "GBP", 10_000, "same-balance-key")),
+    );
+    expect(new Set(results.map((row) => row.id)).size).toBe(1);
+    const rows = await sql<{ n: string }>(
+      "select count(*)::text as n from journal_transactions where idempotency_key = $1",
+      ["same-balance-key"],
+    );
+    expect(rows[0]?.n).toBe("1");
+    expect(await accountBalance(bob.id, "GBP")).toBe(10_000);
   });
 
   it("returns the original transfer when the same idempotency key is retried concurrently", async () => {

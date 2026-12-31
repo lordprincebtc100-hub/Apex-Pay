@@ -10,7 +10,7 @@ const LIVE = [
   ["Add test funds", "Mint sandbox value onto your wallet. No bank or card is charged."],
   ["Send and receive", "Move test money between Apex Pay handles with idempotent transfers."],
   ["Activity and statements", "Review the journal for your wallets and download a CSV statement."],
-  ["Indicative FX", "Convert sandbox ledger balances with a fixed quote table. This is not a payout and not a live market."],
+  ["Sandbox FX", "Convert sandbox ledger balances with fixed fictional rates, not quotes. This is not a payout and not a live market."],
 ];
 
 const OFF = [
