@@ -1,0 +1,8 @@
+node_modules
+.next
+.pglite
+playwright-report
+test-results
+*.tsbuildinfo
+AGENTS.md
+CLAUDE.md
