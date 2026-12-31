@@ -15,10 +15,14 @@ const hasDb = Boolean(process.env.DATABASE_URL);
 async function reset() {
   await sql("drop schema public cascade");
   await sql("create schema public");
+  await sql(
+    "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
+  );
   const { readdir, readFile } = await import("node:fs/promises");
   const files = (await readdir("migrations")).filter((f) => f.endsWith(".sql")).sort();
   for (const file of files) {
     await sql(await readFile(`migrations/${file}`, "utf8"));
+    await sql("insert into schema_migrations (name) values ($1)", [file]);
   }
 }
 
