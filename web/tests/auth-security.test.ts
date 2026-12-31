@@ -28,6 +28,7 @@ describe("summed minor-unit totals", () => {
     expect(String(Number(unsafe))).not.toBe(unsafe);
     expect(() => parseMinorTotal(unsafe)).toThrow(/safe integer/i);
     expect(parseMinorTotal("9007199254740991")).toBe(9007199254740991);
+    expect(() => parseMinorTotal(Number.MAX_SAFE_INTEGER + 1)).toThrow(/safe integer/i);
   });
 });
 

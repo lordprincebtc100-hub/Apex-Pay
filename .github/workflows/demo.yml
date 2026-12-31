@@ -38,6 +38,10 @@ jobs:
           ALLOW_PUBLIC_REGISTER: "true"
           ALLOW_PUBLIC_WAITLIST: "true"
           TEST_DATABASE_URL: postgresql://apex:apex_ci@127.0.0.1:5432/apex_pay_test
+      - run: npx vitest run tests/aggregate-overflow.test.ts
+        env:
+          ALLOW_PUBLIC_REGISTER: "true"
+          ALLOW_PUBLIC_WAITLIST: "true"
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
         env:
