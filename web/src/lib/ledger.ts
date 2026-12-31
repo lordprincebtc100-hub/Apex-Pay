@@ -117,27 +117,30 @@ export async function getAccountByHandle(handle: string): Promise<AccountRow | n
 
 export async function ensurePersonAccount(ownerSub: string, displayName: string): Promise<AccountRow> {
   const existing = await getAccountBySub(ownerSub);
-  if (existing) return existing;
+  if (existing) {
+    await withTransaction(async (client) => {
+      await openWallets(client, existing.id);
+    });
+    return existing;
+  }
   const suffix = ownerSub.replace(/[^a-zA-Z0-9]/g, "").slice(-10).toLowerCase() || "user";
   const handle = `user.${suffix}`.slice(0, 32);
-  try {
-    const rows = await sql<AccountRow>(
-      `insert into accounts (owner_sub, handle, display_name, kind)
-       values ($1, $2, $3, 'person')
-       returning id::text, owner_sub, handle, display_name, kind, onboarded_at`,
-      [ownerSub, handle, displayName || "Apex Pay user"],
-    );
-    await bootstrapLedger();
-    await withTransaction(async (client) => {
-      await openWallets(client, rows[0].id);
-      await audit(client, ownerSub, rows[0].id, "account.created", { handle });
-    });
-    return rows[0];
-  } catch (error) {
-    const again = await getAccountBySub(ownerSub);
-    if (again) return again;
-    throw error;
+  await sql(
+    `insert into accounts (owner_sub, handle, display_name, kind)
+     values ($1, $2, $3, 'person')
+     on conflict (owner_sub) do nothing`,
+    [ownerSub, handle, displayName || "Apex Pay user"],
+  );
+  const account = await getAccountBySub(ownerSub);
+  if (!account) {
+    throw new AppError(500, "account_create_failed", "Could not create the sandbox account.");
   }
+  await bootstrapLedger();
+  await withTransaction(async (client) => {
+    await openWallets(client, account.id);
+    await audit(client, ownerSub, account.id, "account.created", { handle: account.handle });
+  });
+  return account;
 }
 
 async function openWallets(client: SqlClient, accountId: string): Promise<void> {

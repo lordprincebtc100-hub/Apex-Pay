@@ -107,6 +107,16 @@ describe.skipIf(!hasDb)("ledger", () => {
     ).rejects.toThrow(/enough test funds/);
   });
 
+  it("creates one account when the same viewer arrives twice at once", async () => {
+    const [first, second] = await Promise.all([
+      ensurePersonAccount("user:dev", "Dev Viewer"),
+      ensurePersonAccount("user:dev", "Dev Viewer"),
+    ]);
+    expect(first.id).toBe(second.id);
+    const wallets = await listWallets(first.id);
+    expect(wallets).toHaveLength(7);
+  });
+
   it("serialises concurrent spends so the wallet cannot go negative", async () => {
     const alice = await ensurePersonAccount("user:alice", "Alice");
     const bob = await ensurePersonAccount("user:bob", "Bob");

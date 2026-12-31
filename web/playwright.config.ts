@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+
+const chromePath = process.env.CHROME_BIN || "/usr/local/bin/google-chrome";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -6,7 +9,7 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:3000",
     trace: "off",
-    launchOptions: { executablePath: process.env.CHROME_BIN || "/usr/local/bin/google-chrome" },
+    ...(existsSync(chromePath) ? { launchOptions: { executablePath: chromePath } } : {}),
   },
   webServer: {
     command: "npm run dev",

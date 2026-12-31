@@ -7,13 +7,15 @@ test("sandbox banner, onboarding, fund, send, receive, quotes, statement", async
   );
 
   const onboard = page.getByRole("button", { name: "Create sandbox account" });
+  const hello = page.getByRole("heading", { name: /Hello,/ });
+  await expect(onboard.or(hello)).toBeVisible({ timeout: 15000 });
   if (await onboard.isVisible()) {
     await page.getByLabel("Display name").fill("Sandbox Director");
-    await page.getByLabel("Handle").fill(`dir${Date.now().toString().slice(-6)}`);
+    await page.getByLabel("Handle").fill(`dir${Date.now().toString().slice(-6)}${test.info().project.name.slice(0, 3)}`);
     await onboard.click();
   }
 
-  await expect(page.getByRole("heading", { name: /Hello,/ })).toBeVisible();
+  await expect(hello).toBeVisible();
   await page.getByLabel("Amount").first().fill("2500");
   await page.getByRole("button", { name: "Add test funds" }).click();
   await expect(page.getByText("Sandbox ledger updated.")).toBeVisible();
