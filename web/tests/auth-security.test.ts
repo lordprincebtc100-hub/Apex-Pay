@@ -5,7 +5,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrateForTests, resetDbForTests } from "../src/server/db";
 import { hashPassword, verifyPassword } from "../src/server/passwords";
-import { createPasswordUser, ensureSystemAccounts, loginWithPassword } from "../src/server/users";
+import { csvCell } from "../src/server/ledger";
+import {
+  createPasswordUser,
+  ensureSystemAccounts,
+  loginWithPassword,
+  publicRegisterEnabled,
+} from "../src/server/users";
 import { fundSandbox, getTransactionForUser, transfer } from "../src/server/ledger";
 import { assertSandboxStartup, loadAdapters } from "../src/server/adapters";
 import { consumeRateLimit } from "../src/server/rate-limit";
@@ -22,6 +28,32 @@ describe("password hashing", () => {
     expect(hash.startsWith("$2")).toBe(true);
     expect(await verifyPassword("sandbox-pass-1", hash)).toBe(true);
     expect(await verifyPassword("wrong", hash)).toBe(false);
+  });
+
+  it("rejects passwords longer than bcrypt's 72-byte limit", async () => {
+    await expect(hashPassword("a".repeat(73))).rejects.toThrow(/72 bytes/);
+    expect(await verifyPassword("a".repeat(73), await hashPassword("correct-horse-battery"))).toBe(false);
+  });
+});
+
+describe("statement csv", () => {
+  it("prefixes formula-like cells", () => {
+    expect(csvCell("=1+1")).toBe("'=1+1");
+    expect(csvCell("+cmd")).toBe("'+cmd");
+    expect(csvCell("-100")).toBe("'-100");
+    expect(csvCell("@sum")).toBe("'@sum");
+    expect(csvCell("\tsecret")).toBe("'\tsecret");
+    expect(csvCell("\rsecret")).toBe("\"'\rsecret\"");
+  });
+});
+
+describe("public registration", () => {
+  it("stays off on a published host even if the local flag is set", () => {
+    expect(
+      publicRegisterEnabled({ NODE_ENV: "test", CURSOR_APP_ID: "app_123", ALLOW_PUBLIC_REGISTER: "true" }),
+    ).toBe(false);
+    expect(publicRegisterEnabled({ NODE_ENV: "test", ALLOW_PUBLIC_REGISTER: "true" })).toBe(true);
+    expect(publicRegisterEnabled({ NODE_ENV: "test", ALLOW_PUBLIC_REGISTER: "false" })).toBe(false);
   });
 });
 

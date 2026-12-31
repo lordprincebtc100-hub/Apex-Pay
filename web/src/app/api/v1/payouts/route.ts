@@ -2,16 +2,20 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { error, json } from "@/server/http";
+import { error, json, requireUser } from "@/server/http";
 import { payoutStatus, refusePayout } from "@/server/payouts";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   return json(payoutStatus());
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   try {
     refusePayout();
   } catch (err) {

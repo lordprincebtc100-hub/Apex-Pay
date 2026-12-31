@@ -27,7 +27,7 @@ paths:
         "200": { description: Profile saved }
   /auth/register:
     post:
-      summary: Create an Android/sandbox password account
+      summary: Create a local-development password account. Disabled on published hosts.
       responses:
         "200": { description: Session tokens issued }
   /auth/login:

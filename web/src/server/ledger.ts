@@ -146,22 +146,33 @@ export async function postJournal(input: {
     }
 
     const txId = randomUUID();
-    const inserted = await tx.query<PostedTx>(
-      `insert into journal_transactions
-        (id, idempotency_scope, idempotency_key, kind, actor_user_id, memo, reverses_id)
-       values ($1, $2, $3, $4, $5, $6, $7)
-       on conflict (idempotency_scope, idempotency_key) do nothing
-       returning id, kind, memo, created_at::text as created_at`,
-      [
-        txId,
-        input.idempotencyScope,
-        input.idempotencyKey,
-        input.kind,
-        input.actorUserId,
-        input.memo,
-        input.reversesId ?? null,
-      ],
-    );
+    let inserted: { rows: PostedTx[] };
+    try {
+      inserted = await tx.query<PostedTx>(
+        `insert into journal_transactions
+          (id, idempotency_scope, idempotency_key, kind, actor_user_id, memo, reverses_id)
+         values ($1, $2, $3, $4, $5, $6, $7)
+         on conflict (idempotency_scope, idempotency_key) do nothing
+         returning id, kind, memo, created_at::text as created_at`,
+        [
+          txId,
+          input.idempotencyScope,
+          input.idempotencyKey,
+          input.kind,
+          input.actorUserId,
+          input.memo,
+          input.reversesId ?? null,
+        ],
+      );
+    } catch (error) {
+      const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
+      const constraint =
+        typeof error === "object" && error && "constraint" in error ? String(error.constraint) : "";
+      if (code === "23505" && constraint.includes("reverses_id")) {
+        throw new Error("Transaction already reversed");
+      }
+      throw error;
+    }
     if (!inserted.rows[0]) {
       const replay = await tx.query<PostedTx>(
         `select id, kind, memo, created_at::text as created_at
@@ -343,6 +354,8 @@ export async function getTransactionForUser(userId: string, txId: string) {
   return { ...rows[0], entries };
 }
 
+const USER_REVERSIBLE_KINDS = new Set(["sandbox_fund", "fx_swap"]);
+
 export async function reverseTransaction(
   userId: string,
   txId: string,
@@ -350,6 +363,15 @@ export async function reverseTransaction(
 ): Promise<PostedTx> {
   const original = await getTransactionForUser(userId, txId);
   if (original.actor_user_id !== userId) throw new Error("Transaction not found");
+  if (original.kind === "reversal") throw new Error("A reversal cannot be reversed");
+  if (!USER_REVERSIBLE_KINDS.has(original.kind)) {
+    throw new Error("Only your own sandbox funding and FX swaps can be reversed");
+  }
+  const prior = await sql<{ id: string }>(
+    "select id from journal_transactions where reverses_id = $1",
+    [txId],
+  );
+  if (prior[0]) throw new Error("Transaction already reversed");
   const entries = await sql<{ account_id: string; amount_minor: string; currency: string }>(
     "select account_id, amount_minor::text as amount_minor, currency from journal_entries where transaction_id = $1",
     [txId],
@@ -462,15 +484,16 @@ export async function statementCsv(userId: string): Promise<string> {
   const header = "id,kind,memo,amount_minor,currency,created_at";
   const body = rows
     .map((row) =>
-      [row.id, row.kind, csv(row.memo), String(row.amount_minor), row.currency, row.created_at].join(
-        ",",
-      ),
+      [row.id, row.kind, row.memo, String(row.amount_minor), row.currency, row.created_at]
+        .map(csvCell)
+        .join(","),
     )
     .join("\n");
   return `${header}\n${body}\n`;
 }
 
-function csv(value: string): string {
-  if (/[",\n]/.test(value)) return `"${value.replaceAll('"', '""')}"`;
-  return value;
+export function csvCell(value: string): string {
+  const guarded = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  if (/[",\n\r]/.test(guarded)) return `"${guarded.replaceAll('"', '""')}"`;
+  return guarded;
 }

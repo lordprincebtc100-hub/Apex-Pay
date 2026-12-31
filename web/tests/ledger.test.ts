@@ -96,15 +96,57 @@ describe.skipIf(!hasDb)("sandbox ledger", () => {
 
   it("corrects with a reversing entry and never updates posted rows", async () => {
     const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
-    const bob = await createPasswordUser("bob", "correct-horse-battery", "Bob");
-    await fundSandbox(alice.id, "GBP", 400, "fund-alice-5");
-    const tx = await transfer(alice.id, "bob", "GBP", 150, "pay-rev");
-    await reverseTransaction(alice.id, tx.id, "rev-1");
-    expect(await accountBalance(alice.id, "GBP")).toBe(400);
-    expect(await accountBalance(bob.id, "GBP")).toBe(0);
+    const funded = await fundSandbox(alice.id, "GBP", 400, "fund-alice-5");
+    await reverseTransaction(alice.id, funded.id, "rev-1");
+    expect(await accountBalance(alice.id, "GBP")).toBe(0);
     await expect(
-      sql("update journal_entries set amount_minor = 1 where transaction_id = $1", [tx.id]),
+      sql("update journal_entries set amount_minor = 1 where transaction_id = $1", [funded.id]),
     ).rejects.toThrow(/append-only/i);
+  });
+
+  it("refuses a second reversal of the same sandbox funding", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    const funded = await fundSandbox(alice.id, "GBP", 10_000, "fund-double-rev");
+    await reverseTransaction(alice.id, funded.id, "rev-once");
+    await expect(reverseTransaction(alice.id, funded.id, "rev-twice")).rejects.toThrow(/already reversed/i);
+    expect(await accountBalance(alice.id, "GBP")).toBe(0);
+  });
+
+  it("lets only one concurrent reversal succeed", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    const funded = await fundSandbox(alice.id, "GBP", 10_000, "fund-concurrent-rev");
+    const results = await Promise.allSettled([
+      reverseTransaction(alice.id, funded.id, "rev-race-a"),
+      reverseTransaction(alice.id, funded.id, "rev-race-b"),
+    ]);
+    expect(results.filter((row) => row.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((row) => row.status === "rejected")).toHaveLength(1);
+    expect(await accountBalance(alice.id, "GBP")).toBe(0);
+  });
+
+  it("refuses a sender reversing a completed transfer", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    const bob = await createPasswordUser("bob", "correct-horse-battery", "Bob");
+    await fundSandbox(alice.id, "GBP", 10_000, "fund-transfer-rev");
+    const tx = await transfer(alice.id, "bob", "GBP", 10_000, "pay-no-rev");
+    await expect(reverseTransaction(alice.id, tx.id, "rev-transfer")).rejects.toThrow(/FX swaps/i);
+    expect(await accountBalance(alice.id, "GBP")).toBe(0);
+    expect(await accountBalance(bob.id, "GBP")).toBe(10_000);
+  });
+
+  it("allows at most two concurrent £200 sends against the £500 daily limit", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    const bob = await createPasswordUser("bob", "correct-horse-battery", "Bob");
+    await fundSandbox(alice.id, "GBP", 200_000, "fund-daily-race");
+    const results = await Promise.allSettled(
+      Array.from({ length: 6 }, (_, index) =>
+        transfer(alice.id, "bob", "GBP", 20_000, `daily-race-${index}`),
+      ),
+    );
+    const succeeded = results.filter((row) => row.status === "fulfilled").length;
+    expect(succeeded).toBeLessThanOrEqual(2);
+    expect(succeeded).toBeGreaterThan(0);
+    expect(await accountBalance(bob.id, "GBP")).toBe(succeeded * 20_000);
   });
 
   it("rebuilds every balance from the journal", async () => {

@@ -3,11 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { clientIp, error, json, readJson, requireRateLimit } from "@/server/http";
-import { createPasswordUser, loginWithPassword, seedDemoUsers } from "@/server/users";
+import { createPasswordUser, loginWithPassword, publicRegisterEnabled, seedDemoUsers } from "@/server/users";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (!publicRegisterEnabled()) return error("Registration is disabled", 403);
   await seedDemoUsers();
   const limited = await requireRateLimit(`register:${clientIp(request)}`, 8, 15 * 60_000);
   if (limited) return limited;

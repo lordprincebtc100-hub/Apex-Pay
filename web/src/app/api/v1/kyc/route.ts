@@ -13,7 +13,9 @@ export async function GET(request: Request) {
   return json(await adapters().kyc.status());
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   try {
     await adapters().kyc.submitLiveDocuments({});
     return json({ ok: true });

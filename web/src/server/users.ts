@@ -226,6 +226,13 @@ export function localDemoSeedEnabled(env: NodeJS.ProcessEnv = process.env): bool
   return (env.CURSOR_APP_ID ?? "").trim() === "";
 }
 
+export function publicRegisterEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  // Published hosts have no public sign-up, even if the local flag is set.
+  if ((env.CURSOR_APP_ID ?? "").trim() !== "") return false;
+  const flag = (env.ALLOW_PUBLIC_REGISTER ?? "true").trim().toLowerCase();
+  return flag !== "false" && flag !== "0" && flag !== "off";
+}
+
 export async function seedDemoUsers(env: NodeJS.ProcessEnv = process.env): Promise<void> {
   await ensureSystemAccounts();
   if (!localDemoSeedEnabled(env)) return;
