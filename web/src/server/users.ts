@@ -128,11 +128,17 @@ export async function upsertCursorUser(input: {
   const display = (input.name || "Sandbox user").slice(0, 80);
   await sql(
     `insert into users (id, handle, display_name, cursor_sub)
-     values ($1, $2, $3, $4)`,
+     values ($1, $2, $3, $4)
+     on conflict do nothing`,
     [id, handle, display, input.sub],
   );
-  await ensureUserWallets(id);
-  return (await getUserById(id))!;
+  const created = await sql<UserRow>(
+    "select id, handle, display_name, cursor_sub, password_hash, onboarded_at from users where cursor_sub = $1",
+    [input.sub],
+  );
+  if (!created[0]) throw new Error("Unable to create sandbox user");
+  await ensureUserWallets(created[0].id);
+  return created[0];
 }
 
 export async function completeOnboarding(
