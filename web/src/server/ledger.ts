@@ -146,31 +146,30 @@ export async function postJournal(input: {
     }
 
     const txId = randomUUID();
-    try {
-      await tx.query(
-        `insert into journal_transactions
-          (id, idempotency_scope, idempotency_key, kind, actor_user_id, memo, reverses_id)
-         values ($1, $2, $3, $4, $5, $6, $7)`,
-        [
-          txId,
-          input.idempotencyScope,
-          input.idempotencyKey,
-          input.kind,
-          input.actorUserId,
-          input.memo,
-          input.reversesId ?? null,
-        ],
-      );
-    } catch (error) {
-      const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
-      if (code !== "23505") throw error;
-      const replay = await tx.query<PostedTx & { memo: string; kind: string }>(
+    const inserted = await tx.query<PostedTx>(
+      `insert into journal_transactions
+        (id, idempotency_scope, idempotency_key, kind, actor_user_id, memo, reverses_id)
+       values ($1, $2, $3, $4, $5, $6, $7)
+       on conflict (idempotency_scope, idempotency_key) do nothing
+       returning id, kind, memo, created_at::text as created_at`,
+      [
+        txId,
+        input.idempotencyScope,
+        input.idempotencyKey,
+        input.kind,
+        input.actorUserId,
+        input.memo,
+        input.reversesId ?? null,
+      ],
+    );
+    if (!inserted.rows[0]) {
+      const replay = await tx.query<PostedTx>(
         `select id, kind, memo, created_at::text as created_at
          from journal_transactions
          where idempotency_scope = $1 and idempotency_key = $2`,
         [input.idempotencyScope, input.idempotencyKey],
       );
-      if (!replay.rows[0]) throw error;
+      if (!replay.rows[0]) throw new Error("Idempotency replay failed");
       if (replay.rows[0].kind !== input.kind || replay.rows[0].memo !== input.memo) {
         throw new Error("Idempotency key reused with a different payload");
       }
