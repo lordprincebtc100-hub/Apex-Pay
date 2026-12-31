@@ -41,7 +41,7 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions { unitTests { isIncludeAndroidResources = false } }
 }
 
 dependencies {
@@ -57,9 +57,6 @@ dependencies {
   implementation(libs.androidx.security.crypto)
   implementation(libs.okhttp)
   testImplementation(libs.junit)
-  testImplementation(libs.robolectric)
-  testImplementation(libs.androidx.core)
-  testImplementation(libs.androidx.junit)
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.androidx.espresso.core)
   androidTestImplementation(libs.androidx.runner)
