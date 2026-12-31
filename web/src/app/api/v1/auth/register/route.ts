@@ -1,0 +1,35 @@
+import { clientIp, error, json, readJson, requireRateLimit } from "@/server/http";
+import { createPasswordUser, loginWithPassword, seedDemoUsers } from "@/server/users";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  await seedDemoUsers();
+  const limited = await requireRateLimit(`register:${clientIp(request)}`, 8, 15 * 60_000);
+  if (limited) return limited;
+  try {
+    const body = await readJson(request);
+    await createPasswordUser(
+      String(body.handle ?? ""),
+      String(body.password ?? ""),
+      String(body.display_name ?? body.handle ?? ""),
+    );
+    const session = await loginWithPassword(
+      String(body.handle ?? ""),
+      String(body.password ?? ""),
+      "android",
+    );
+    return json({
+      token: session.token,
+      refresh_token: session.refreshToken,
+      expires_at: session.expiresAt.toISOString(),
+      user: {
+        id: session.user.id,
+        handle: session.user.handle,
+        display_name: session.user.display_name,
+      },
+    });
+  } catch (err) {
+    return error(err instanceof Error ? err.message : "Registration failed");
+  }
+}

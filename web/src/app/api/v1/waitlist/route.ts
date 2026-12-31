@@ -1,0 +1,19 @@
+import { clientIp, error, json, readJson, requireRateLimit } from "@/server/http";
+import { addWaitlistEmail } from "@/server/waitlist";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  const limited = await requireRateLimit(`waitlist:${clientIp(request)}`, 8, 15 * 60_000);
+  if (limited) return limited;
+  try {
+    const body = await readJson(request);
+    await addWaitlistEmail(body.email);
+    return json({
+      ok: true,
+      message: "You are on the waitlist. We will only use this email to contact you about Apex Pay.",
+    });
+  } catch (err) {
+    return error(err instanceof Error ? err.message : "Waitlist signup failed");
+  }
+}

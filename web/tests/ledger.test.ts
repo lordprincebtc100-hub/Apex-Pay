@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { migrateForTests, resetDbForTests, sql } from "../src/server/db";
+import {
+  accountBalance,
+  fundSandbox,
+  postJournal,
+  rebuildBalances,
+  reverseTransaction,
+  transfer,
+} from "../src/server/ledger";
+import { createPasswordUser, ensureSystemAccounts } from "../src/server/users";
+
+const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
+
+describe.skipIf(!hasDb)("sandbox ledger", () => {
+  beforeAll(async () => {
+    await migrateForTests();
+  });
+
+  beforeEach(async () => {
+    await resetDbForTests();
+    await ensureSystemAccounts();
+  });
+
+  afterAll(async () => {
+    await resetDbForTests();
+  });
+
+  it("posts a balanced double-entry journal and derives the wallet from entries", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    await fundSandbox(alice.id, "GBP", 5_00, "fund-alice-1");
+    const balance = await accountBalance(alice.id, "GBP");
+    expect(balance).toBe(500);
+    const sums = await sql<{ currency: string; total: string }>(
+      "select currency, coalesce(sum(amount_minor),0)::text as total from journal_entries group by currency",
+    );
+    expect(sums.every((row) => row.total === "0")).toBe(true);
+    const stored = await sql<{ exists: boolean }>(
+      "select exists (select 1 from information_schema.columns where table_name = 'ledger_accounts' and column_name = 'balance') as exists",
+    );
+    expect(stored[0]?.exists).toBe(false);
+  });
+
+  it("rejects floats and non-integer minor units", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    await expect(fundSandbox(alice.id, "GBP", 10.5 as unknown as number, "bad-float")).rejects.toThrow(
+      /integer/i,
+    );
+  });
+
+  it("replays the same idempotency key without moving money twice", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    const bob = await createPasswordUser("bob", "correct-horse-battery", "Bob");
+    await fundSandbox(alice.id, "GBP", 1_000, "fund-alice-2");
+    const first = await transfer(alice.id, "bob", "GBP", 250, "pay-1");
+    const second = await transfer(alice.id, "bob", "GBP", 250, "pay-1");
+    expect(second.id).toBe(first.id);
+    expect(await accountBalance(alice.id, "GBP")).toBe(750);
+    expect(await accountBalance(bob.id, "GBP")).toBe(250);
+  });
+
+  it("rejects a reused idempotency key with a different payload", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    await createPasswordUser("bob", "correct-horse-battery", "Bob");
+    await fundSandbox(alice.id, "GBP", 1_000, "fund-alice-3");
+    await transfer(alice.id, "bob", "GBP", 100, "pay-same");
+    await expect(transfer(alice.id, "bob", "GBP", 200, "pay-same")).rejects.toThrow(/idempotency/i);
+  });
+
+  it("prevents concurrent transfers from overdrawing one account", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    await createPasswordUser("bob", "correct-horse-battery", "Bob");
+    await createPasswordUser("cara", "correct-horse-battery", "Cara");
+    await fundSandbox(alice.id, "GBP", 100, "fund-alice-4");
+    const results = await Promise.allSettled([
+      transfer(alice.id, "bob", "GBP", 80, "race-a"),
+      transfer(alice.id, "cara", "GBP", 80, "race-b"),
+    ]);
+    const fulfilled = results.filter((r) => r.status === "fulfilled");
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(await accountBalance(alice.id, "GBP")).toBe(20);
+    expect((await accountBalance(alice.id, "GBP")) >= 0).toBe(true);
+  });
+
+  it("corrects with a reversing entry and never updates posted rows", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    const bob = await createPasswordUser("bob", "correct-horse-battery", "Bob");
+    await fundSandbox(alice.id, "GBP", 400, "fund-alice-5");
+    const tx = await transfer(alice.id, "bob", "GBP", 150, "pay-rev");
+    await reverseTransaction(alice.id, tx.id, "rev-1");
+    expect(await accountBalance(alice.id, "GBP")).toBe(400);
+    expect(await accountBalance(bob.id, "GBP")).toBe(0);
+    await expect(
+      sql("update journal_entries set amount_minor = 1 where transaction_id = $1", [tx.id]),
+    ).rejects.toThrow(/append-only/i);
+  });
+
+  it("rebuilds every balance from the journal", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    await fundSandbox(alice.id, "NGN", 12_50, "fund-ngn");
+    const rebuilt = await rebuildBalances();
+    const wallet = rebuilt.find((row) => row.owner_user_id === alice.id && row.currency === "NGN");
+    expect(wallet?.balance_minor).toBe(1250);
+  });
+
+  it("refuses an unbalanced journal post", async () => {
+    await ensureSystemAccounts();
+    const mint = await sql<{ id: string }>("select id from ledger_accounts where code = 'system:mint:GBP'");
+    const fees = await sql<{ id: string }>("select id from ledger_accounts where code = 'system:fees:GBP'");
+    await expect(
+      postJournal({
+        actorUserId: null,
+        kind: "broken",
+        memo: "unbalanced",
+        idempotencyScope: "test",
+        idempotencyKey: "unbalanced-1",
+        lines: [
+          { accountId: mint[0]!.id, amountMinor: 10, currency: "GBP" },
+          { accountId: fees[0]!.id, amountMinor: -3, currency: "GBP" },
+        ],
+      }),
+    ).rejects.toThrow(/sum to zero/i);
+  });
+});

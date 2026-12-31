@@ -1,0 +1,22 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "./db";
+
+const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
+
+export function normalizeEmail(value: unknown): string {
+  if (typeof value !== "string") throw new Error("Email is required");
+  const email = value.trim().toLowerCase();
+  if (email.length > 254 || !EMAIL_RE.test(email)) throw new Error("Enter a valid email address");
+  return email;
+}
+
+export async function addWaitlistEmail(emailRaw: unknown): Promise<{ stored: boolean }> {
+  const email = normalizeEmail(emailRaw);
+  await sql(
+    `insert into waitlist_signups (id, email)
+     values ($1, $2)
+     on conflict (email) do nothing`,
+    [randomUUID(), email],
+  );
+  return { stored: true };
+}

@@ -1,0 +1,24 @@
+import { assertCsrf, error, json, readJson, requireUser } from "@/server/http";
+import { swapFx } from "@/server/ledger";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  const csrf = assertCsrf(request);
+  if (csrf) return csrf;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
+  try {
+    const body = await readJson(request);
+    const tx = await swapFx(
+      user.id,
+      String(body.from ?? ""),
+      String(body.to ?? ""),
+      Number(body.amount_minor),
+      String(body.idempotency_key ?? ""),
+    );
+    return json({ transaction: tx });
+  } catch (err) {
+    return error(err instanceof Error ? err.message : "Swap failed");
+  }
+}

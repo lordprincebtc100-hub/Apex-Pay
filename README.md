@@ -1,57 +1,72 @@
-# Apex-Pay — Android and web fintech demo
+# Apex Pay — sandbox prototype
 
-The [web app](web/README.md) runs locally with Python 3.10 or later. From the repository root, run `python3 web/server.py` and open [Apex Pay](http://127.0.0.1:8788). The web and Android demos keep separate simulated balances.
+**Sandbox: test money only, not an authorised payment service.**
 
-## Explore the implementations
+Apex Pay is a Lumina Tech product. This repository is a sandbox prototype for review. It does not move real money, hold customer funds, store card numbers or run live KYC.
 
-| Track | What to inspect | Verification |
+## What you can run
+
+| Surface | Path | Role |
 | --- | --- | --- |
-| [Web wallet](web/) | Browser balances, swaps and receipts | [Browser scenarios](web/tests/flows.py) |
-| [Android](app/) | Kotlin, Compose and Room | [Review notes](docs/REVIEW.md) |
-| [Sandbox backend](https://github.com/lordprincebtc100-hub/Apex-Pay/tree/review/apex-stripe-sandbox/backend) | Separate Tink and Stripe experiments | [Billing tests](https://github.com/lordprincebtc100-hub/Apex-Pay/blob/review/apex-stripe-sandbox/backend/tests/test_billing.py) · [Setup](https://github.com/lordprincebtc100-hub/Apex-Pay/blob/review/apex-stripe-sandbox/backend/STRIPE.md) |
+| Marketing site and wallet | [`web/`](web/) | Next.js pages plus the versioned `/api/v1` backend |
+| Android client | [`app/`](app/) | Thin client of the same API |
+| API contract | [`docs/openapi.yaml`](docs/openapi.yaml) | OpenAPI 3 spec |
+| Collaboration notes | [`docs/COLLAB_STATUS.md`](docs/COLLAB_STATUS.md) | Architecture, done/open, run instructions |
 
-The backend is on a separate review branch. Its local tests simulate Stripe responses and check webhook signatures. A successful return from a browser flow cannot establish payment or payout. The review branch keeps Nigerian payouts disabled.
+The website home, features, about, contact, privacy, terms and sandbox pages sit in front of the wallet at `/app`.
 
-[Explore the analytics portfolio](https://github.com/lordprincebtc100-hub/data-analysis-portfolio)
+## Local run
 
-## Android app
-
-A Kotlin/Jetpack Compose prototype for synthetic wallets, transaction categorisation, currency-rate visualisation and scenario analysis. The source was restored from the supplied Apex-Pay archive (archive comment identifies `f9371b3c50e7febb2f2f688ba4874e31f7851d3a`); this is not the original Git history. This review is new work.
-
-**Demo only.** No real money, bank account, crypto settlement, identity verification, lending, gift-card payout or compliance provider is connected. Do not enter real financial or identity data. Security and biometric settings are illustrative, not validated controls. Revenue and adoption figures are scenario assumptions, not business results.
-
-## Architecture
-
-Compose screens → ApexViewModel → ApexRepository → Room DAO and local database. Market-data Retrofit clients retrieve public FX and crypto quotes. The assistant is offline; no user-entered chat or financial context is transmitted by that flow. Gemini client source is retained for reference only.
-
-## Run locally
-
-Open this project in Android Studio; install the SDK requested in `app/build.gradle.kts` (compile SDK 36 minor API 1) and a JDK/Gradle compatible with the declared AGP 9.1.1. The supplied archive has no Gradle wrapper. CI uses JDK 21 for API 36 Robolectric and Gradle 9.3.1. With that Gradle installation run the commands below, or generate a verified wrapper first and use ./gradlew.
+1. Start PostgreSQL and create a database, for example `apex_pay`.
+2. From `web/`:
 
 ```sh
-gradle --no-configuration-cache :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
-gradle --no-configuration-cache :app:connectedDebugAndroidTest
+npm ci
+DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/apex_pay npm run dev
 ```
 
-The second command requires an emulator or physical device. No real credentials are needed for the demo. On a device with an older demo installation, clear app storage before use to remove previously stored example information; this deletes local demo data.
+3. Open [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
-## Manual verification on a demo device
+If `DATABASE_URL` is unset, local development uses an in-process PGlite database. Published hosting requires the declared Postgres database.
 
-Use a fresh synthetic wallet and record the starting balance and transaction count. Run each check separately and compare the result with the table. These are expected behaviours pending device testing.
+Sandbox demo handles for the Android client and API: `alice` and `bob`, password `sandbox-demo`. These are local test accounts.
 
-| Check | Action | Expected evidence |
-| --- | --- | --- |
-| Input validation | Attempt a zero-value transfer | Balance and transaction count stay unchanged |
-| Persistence | Complete one valid demo deposit and reopen the app | The credited amount persists and the deposit appears once |
-| Rate refresh | Refresh quotes after recording wallet units | A successful refresh preserves wallet units even if the displayed fiat value changes |
-| Offline assistant | Enable airplane mode and ask a sample question | The assistant returns a local response without a network connection |
+## One-command verification
 
-Record the commit, Android API level, device model and observed result for each check. Use fictional data in screenshots.
+```sh
+./scripts/verify.sh
+```
 
-## Review
+That script installs web dependencies if needed, runs backend tests, builds the website, and runs Android `assembleDebug`, unit tests and lint.
 
-See [technical audit and validation](docs/REVIEW.md). The fixes are not an independent security certification. Build, Android tests and runtime verification remain required.
+## Android
 
-## Quote resilience
+Application id: `com.luminatech.apexpay` (changeable). Release builds enable R8 minify. The app stores session tokens in encrypted preferences and treats the server as the source of balances.
 
-The optional local web server caches complete USD and NGN quote pairs for five minutes and pauses refreshes for a minute after a provider error. Invalid quotes leave the prior wallet state untouched. Displayed prices are indicative and unsuitable for settlement. Run `cd web && python3 -m unittest discover -s tests` for offline provider tests.
+Debug builds may call a local HTTP API on the emulator loopback addresses listed in the network security config. Release builds are HTTPS only.
+
+```sh
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+Point a debug build at a reachable API with `-PapexApiBaseUrl=https://your-host`.
+
+## Sandbox rules
+
+- `SANDBOX_MODE` defaults to on. The server refuses to start in live mode.
+- Payment, KYC and card adapters have only sandbox implementations.
+- Loans, BNPL, CBDC, DeFi, cheque deposits, gift cards, live KYC and live cards stay **not available**.
+
+## Threat-model gaps that remain
+
+- This is not a certified payment system and has no regulated partner.
+- A private published website is reachable only after platform sign-in. The Android client needs a separately reachable API host to share that deployed ledger.
+- Rate limiting is application-level, not a dedicated edge WAF.
+- Indicative FX uses a fixed sandbox table.
+- Demo handles and the local database password in developer docs are for sandbox use only.
+- Dependency review is part of the pull request; it is not a full penetration test.
+- Waitlist emails are stored so the owner can contact people about Apex Pay. See the privacy notice.
+
+## Licence
+
+Mozilla Public License 2.0. See [`LICENSE.txt`](LICENSE.txt).
