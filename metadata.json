@@ -1,6 +1,6 @@
 {
   "name": "Apex Pay",
-  "description": "A high-growth fintech super app combining digital wallets, currency exchange, gift card trading, and AI financial insights.",
+  "description": "Sandbox wallet prototype from Lumina Tech. Test money only, not an authorised payment service.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }
