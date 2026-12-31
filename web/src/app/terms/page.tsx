@@ -1,11 +1,16 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 import { SiteChrome } from "@/ui/SiteChrome";
 
 export default function TermsPage() {
   return (
     <SiteChrome>
       <main className="section narrow legal">
-        <p className="eyebrow">Legal</p>
-        <h1>Terms of use</h1>
+        <p className="eyebrow">Legal · DRAFT</p>
+        <h1>Terms of use (DRAFT)</h1>
+        <p className="alert">DRAFT — not final terms. For owner review only.</p>
         <p>Last updated 31 December 2026.</p>
         <h2>Sandbox only</h2>
         <p>

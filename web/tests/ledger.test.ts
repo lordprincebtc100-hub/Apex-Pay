@@ -1,16 +1,26 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrateForTests, resetDbForTests, sql } from "../src/server/db";
 import {
   accountBalance,
   fundSandbox,
   postJournal,
+  getTransactionForUser,
+  listTransactions,
   rebuildBalances,
   reverseTransaction,
+  swapFx,
   transfer,
 } from "../src/server/ledger";
 import { createPasswordUser, ensureSystemAccounts } from "../src/server/users";
 
 const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
+if (process.env.REQUIRE_POSTGRES === "true" && !hasDb) {
+  throw new Error("Postgres is required for the backend suite");
+}
 
 describe.skipIf(!hasDb)("sandbox ledger", () => {
   beforeAll(async () => {
@@ -103,6 +113,32 @@ describe.skipIf(!hasDb)("sandbox ledger", () => {
     const rebuilt = await rebuildBalances();
     const wallet = rebuilt.find((row) => row.owner_user_id === alice.id && row.currency === "NGN");
     expect(wallet?.balance_minor).toBe(1250);
+  });
+
+  it("lists and rebuilds amounts above the 32-bit integer range", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    await fundSandbox(alice.id, "USD", 100_000_000, "fund-cap");
+    const swapped = await swapFx(alice.id, "USD", "NGN", 100_000_000, "swap-cap");
+    const history = await listTransactions(alice.id);
+    const ngn = history.find((row) => row.currency === "NGN" && Number(row.amount_minor) > 2_147_483_647);
+    expect(ngn).toBeTruthy();
+    const rebuilt = await rebuildBalances();
+    const wallet = rebuilt.find((row) => row.owner_user_id === alice.id && row.currency === "NGN");
+    expect(wallet?.balance_minor).toBeGreaterThan(2_147_483_647);
+    const detail = await getTransactionForUser(alice.id, swapped.id);
+    expect(detail.entries.some((entry) => Math.abs(Number(entry.amount_minor)) > 2_147_483_647)).toBe(true);
+  });
+
+  it("returns the original transfer when the same idempotency key is retried concurrently", async () => {
+    const alice = await createPasswordUser("alice", "correct-horse-battery", "Alice");
+    await createPasswordUser("bob", "correct-horse-battery", "Bob");
+    await fundSandbox(alice.id, "GBP", 500, "fund-concurrent-idem");
+    const [first, second] = await Promise.all([
+      transfer(alice.id, "bob", "GBP", 100, "same-key"),
+      transfer(alice.id, "bob", "GBP", 100, "same-key"),
+    ]);
+    expect(second.id).toBe(first.id);
+    expect(await accountBalance(alice.id, "GBP")).toBe(400);
   });
 
   it("refuses an unbalanced journal post", async () => {

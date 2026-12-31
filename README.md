@@ -29,7 +29,7 @@ DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/apex_pay npm run dev
 
 If `DATABASE_URL` is unset, local development uses an in-process PGlite database. Published hosting requires the declared Postgres database.
 
-Sandbox demo handles for the Android client and API: `alice` and `bob`, password `sandbox-demo`. These are local test accounts.
+Local and development servers may seed handles `alice` and `bob` for sandbox transfers. That seed does not run on a published deployment. Do not treat any local demo password as a published credential.
 
 ## One-command verification
 

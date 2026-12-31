@@ -54,7 +54,7 @@ DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/apex_pay npm run dev
 
 Open `http://127.0.0.1:3000`. The wallet is at `/app`.
 
-Sandbox demo handles: `alice` and `bob`, password `sandbox-demo`. These are local test accounts, not production credentials.
+Local and development servers may seed handles `alice` and `bob`. Published deployments do not seed those demo accounts.
 
 ```sh
 cd web && npm test

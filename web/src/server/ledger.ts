@@ -1,3 +1,7 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 import { randomUUID } from "node:crypto";
 import { adapters } from "./adapters";
 import { DAILY_SEND_LIMIT_MINOR, TRANSFER_FEE_MINOR, type Currency } from "./config";
@@ -55,20 +59,21 @@ export async function listWallets(userId: string) {
 }
 
 export async function rebuildBalances() {
-  return sql<{
+  const rows = await sql<{
     account_id: string;
     owner_user_id: string | null;
     currency: string;
     code: string;
-    balance_minor: number;
+    balance_minor: string;
   }>(
     `select a.id as account_id, a.owner_user_id, a.currency, a.code,
-            coalesce(sum(e.amount_minor), 0)::int as balance_minor
+            coalesce(sum(e.amount_minor), 0)::text as balance_minor
      from ledger_accounts a
      left join journal_entries e on e.account_id = a.id
      group by a.id
      order by a.code`,
   );
+  return rows.map((row) => ({ ...row, balance_minor: Number(row.balance_minor) }));
 }
 
 export async function postJournal(input: {
@@ -79,6 +84,7 @@ export async function postJournal(input: {
   idempotencyKey: string;
   reversesId?: string | null;
   lines: JournalLine[];
+  afterLock?: (tx: { query: <T>(text: string, params?: unknown[]) => Promise<{ rows: T[] }> }) => Promise<void>;
 }): Promise<PostedTx> {
   if (!input.idempotencyKey || input.idempotencyKey.length < 4 || input.idempotencyKey.length > 96) {
     throw new Error("Idempotency key is required");
@@ -123,6 +129,7 @@ export async function postJournal(input: {
       [accountIds],
     );
     if (locked.rows.length !== accountIds.length) throw new Error("Unknown ledger account");
+    if (input.afterLock) await input.afterLock(tx);
 
     for (const account of locked.rows) {
       if (account.kind !== "user_wallet") continue;
@@ -139,20 +146,36 @@ export async function postJournal(input: {
     }
 
     const txId = randomUUID();
-    await tx.query(
-      `insert into journal_transactions
-        (id, idempotency_scope, idempotency_key, kind, actor_user_id, memo, reverses_id)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [
-        txId,
-        input.idempotencyScope,
-        input.idempotencyKey,
-        input.kind,
-        input.actorUserId,
-        input.memo,
-        input.reversesId ?? null,
-      ],
-    );
+    try {
+      await tx.query(
+        `insert into journal_transactions
+          (id, idempotency_scope, idempotency_key, kind, actor_user_id, memo, reverses_id)
+         values ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          txId,
+          input.idempotencyScope,
+          input.idempotencyKey,
+          input.kind,
+          input.actorUserId,
+          input.memo,
+          input.reversesId ?? null,
+        ],
+      );
+    } catch (error) {
+      const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
+      if (code !== "23505") throw error;
+      const replay = await tx.query<PostedTx & { memo: string; kind: string }>(
+        `select id, kind, memo, created_at::text as created_at
+         from journal_transactions
+         where idempotency_scope = $1 and idempotency_key = $2`,
+        [input.idempotencyScope, input.idempotencyKey],
+      );
+      if (!replay.rows[0]) throw error;
+      if (replay.rows[0].kind !== input.kind || replay.rows[0].memo !== input.memo) {
+        throw new Error("Idempotency key reused with a different payload");
+      }
+      return replay.rows[0];
+    }
     for (const line of input.lines) {
       await tx.query(
         `insert into journal_entries (id, transaction_id, account_id, amount_minor, currency)
@@ -235,18 +258,6 @@ export async function transfer(
   const recipient = await getUserByHandle(toHandle);
   if (!recipient) throw new Error("Recipient not found");
   if (recipient.id === fromUserId) throw new Error("Cannot send to yourself");
-  const sentToday = await sql<{ total: string }>(
-    `select coalesce(sum(-e.amount_minor),0)::text as total
-     from journal_transactions t
-     join journal_entries e on e.transaction_id = t.id
-     join ledger_accounts a on a.id = e.account_id
-     where t.actor_user_id = $1 and t.kind = 'transfer' and a.owner_user_id = $1
-       and a.currency = $2 and e.amount_minor < 0 and t.created_at > now() - interval '1 day'`,
-    [fromUserId, currency],
-  );
-  if (Number(sentToday[0]?.total ?? "0") + amount > DAILY_SEND_LIMIT_MINOR[currency]) {
-    throw new Error("Daily sandbox send limit exceeded");
-  }
   const from = await walletAccount(fromUserId, currency);
   const to = await walletAccount(recipient.id, currency);
   const fee = TRANSFER_FEE_MINOR;
@@ -265,6 +276,20 @@ export async function transfer(
     idempotencyScope: fromUserId,
     idempotencyKey,
     lines,
+    afterLock: async (tx) => {
+      const sentToday = await tx.query<{ total: string }>(
+        `select coalesce(sum(-e.amount_minor),0)::text as total
+         from journal_transactions t
+         join journal_entries e on e.transaction_id = t.id
+         join ledger_accounts a on a.id = e.account_id
+         where t.actor_user_id = $1 and t.kind = 'transfer' and a.owner_user_id = $1
+           and a.currency = $2 and e.amount_minor < 0 and t.created_at > now() - interval '1 day'`,
+        [fromUserId, currency],
+      );
+      if (Number(sentToday.rows[0]?.total ?? "0") + amount > DAILY_SEND_LIMIT_MINOR[currency]) {
+        throw new Error("Daily sandbox send limit exceeded");
+      }
+    },
   });
 }
 
@@ -274,11 +299,11 @@ export async function listTransactions(userId: string) {
     kind: string;
     memo: string;
     created_at: string;
-    amount_minor: number;
+    amount_minor: string;
     currency: string;
   }>(
     `select t.id, t.kind, t.memo, t.created_at::text as created_at,
-            e.amount_minor::int as amount_minor, e.currency
+            e.amount_minor::text as amount_minor, e.currency
      from journal_transactions t
      join journal_entries e on e.transaction_id = t.id
      join ledger_accounts a on a.id = e.account_id
@@ -308,8 +333,8 @@ export async function getTransactionForUser(userId: string, txId: string) {
     [txId, userId],
   );
   if (!rows[0]) throw new Error("Transaction not found");
-  const entries = await sql<{ amount_minor: number; currency: string; handle: string | null }>(
-    `select e.amount_minor::int as amount_minor, e.currency, u.handle
+  const entries = await sql<{ amount_minor: string; currency: string; handle: string | null }>(
+    `select e.amount_minor::text as amount_minor, e.currency, u.handle
      from journal_entries e
      join ledger_accounts a on a.id = e.account_id
      left join users u on u.id = a.owner_user_id
@@ -326,8 +351,8 @@ export async function reverseTransaction(
 ): Promise<PostedTx> {
   const original = await getTransactionForUser(userId, txId);
   if (original.actor_user_id !== userId) throw new Error("Transaction not found");
-  const entries = await sql<{ account_id: string; amount_minor: number; currency: string }>(
-    "select account_id, amount_minor::int as amount_minor, currency from journal_entries where transaction_id = $1",
+  const entries = await sql<{ account_id: string; amount_minor: string; currency: string }>(
+    "select account_id, amount_minor::text as amount_minor, currency from journal_entries where transaction_id = $1",
     [txId],
   );
   return postJournal({
@@ -339,7 +364,7 @@ export async function reverseTransaction(
     reversesId: txId,
     lines: entries.map((entry) => ({
       accountId: entry.account_id,
-      amountMinor: -entry.amount_minor,
+      amountMinor: -Number(entry.amount_minor),
       currency: entry.currency,
     })),
   });

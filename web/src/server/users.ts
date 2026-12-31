@@ -1,3 +1,7 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { CURRENCIES, REFRESH_TTL_MS, SESSION_TTL_MS } from "./config";
 import { sql, withTransaction } from "./db";
@@ -66,11 +70,21 @@ export async function createPasswordUser(
   if (name.length < 1 || name.length > 80) throw new Error("Display name is required");
   const id = randomUUID();
   const passwordHash = await hashPassword(password);
-  await sql(
+  const inserted = await sql<{ id: string }>(
     `insert into users (id, handle, display_name, password_hash, onboarded_at)
-     values ($1, $2, $3, $4, now())`,
+     values ($1, $2, $3, $4, now())
+     on conflict (handle) do nothing
+     returning id`,
     [id, normalized, name, passwordHash],
   );
+  if (!inserted[0]) {
+    const existing = await getUserByHandle(normalized);
+    if (!existing) throw new Error("Handle is already taken");
+    if (existing.password_hash && (await verifyPassword(password, existing.password_hash))) {
+      return existing;
+    }
+    throw new Error("Handle is already taken");
+  }
   await ensureUserWallets(id);
   await sql(
     `insert into audit_events (actor_user_id, action, target, detail)
@@ -201,10 +215,17 @@ export async function revokeToken(token: string): Promise<void> {
   ]);
 }
 
-export async function seedDemoUsers(): Promise<void> {
+export function localDemoSeedEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  // Published hosts set CURSOR_APP_ID. Demo passwords must not be seeded there.
+  return (env.CURSOR_APP_ID ?? "").trim() === "";
+}
+
+export async function seedDemoUsers(env: NodeJS.ProcessEnv = process.env): Promise<void> {
   await ensureSystemAccounts();
-  const alice = (await getUserByHandle("alice")) ?? (await createPasswordUser("alice", "sandbox-demo", "Alice Demo"));
-  const bob = (await getUserByHandle("bob")) ?? (await createPasswordUser("bob", "sandbox-demo", "Bob Demo"));
+  if (!localDemoSeedEnabled(env)) return;
+  const password = env.LOCAL_DEMO_PASSWORD?.trim() || "sandbox-demo";
+  const alice = (await getUserByHandle("alice")) ?? (await createPasswordUser("alice", password, "Alice Demo"));
+  const bob = (await getUserByHandle("bob")) ?? (await createPasswordUser("bob", password, "Bob Demo"));
   await ensureUserWallets(alice.id);
   await ensureUserWallets(bob.id);
 }

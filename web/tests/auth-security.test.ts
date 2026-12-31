@@ -1,3 +1,7 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrateForTests, resetDbForTests } from "../src/server/db";
 import { hashPassword, verifyPassword } from "../src/server/passwords";
@@ -7,6 +11,9 @@ import { assertSandboxStartup, loadAdapters } from "../src/server/adapters";
 import { consumeRateLimit } from "../src/server/rate-limit";
 
 const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
+if (process.env.REQUIRE_POSTGRES === "true" && !hasDb) {
+  throw new Error("Postgres is required for the backend suite");
+}
 
 describe("password hashing", () => {
   it("hashes with bcrypt and never stores the password", async () => {
@@ -35,6 +42,12 @@ describe("sandbox adapters", () => {
         CARD_ADAPTER: "sandbox",
       }),
     ).toThrow(/sandbox/i);
+    expect(() =>
+      assertSandboxStartup({
+        SANDBOX_MODE: "true",
+        STRIPE_SECRET_KEY: "sk_live_forbidden",
+      }),
+    ).toThrow(/production key/i);
   });
 
   it("sandbox payment adapter cannot reach a real provider", async () => {

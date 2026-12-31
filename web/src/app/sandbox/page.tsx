@@ -1,3 +1,7 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 import { SiteChrome } from "@/ui/SiteChrome";
 
 export default function SandboxDisclaimerPage() {
@@ -20,6 +24,7 @@ export default function SandboxDisclaimerPage() {
           <li>No real card data is stored.</li>
           <li>No live identity verification is performed.</li>
           <li>Adding funds mints sandbox ledger value only.</li>
+          <li>Nigeria payouts and other cross-border payouts are switched off.</li>
         </ul>
         <p>
           Treat every balance, quote and statement as test data for product review.

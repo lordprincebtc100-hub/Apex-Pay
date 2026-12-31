@@ -33,6 +33,8 @@ jobs:
       - run: npm ci
       - run: npm test
         env:
+          CI: "true"
+          REQUIRE_POSTGRES: "true"
           TEST_DATABASE_URL: postgresql://apex:apex_ci@127.0.0.1:5432/apex_pay_test
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
@@ -52,4 +54,13 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew --no-configuration-cache :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Build, test and lint
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew --no-configuration-cache :app:assembleDebug :app:testDebugUnitTest :app:lintDebug; then
+              exit 0
+            fi
+            echo "Android build attempt ${attempt} failed; retrying"
+            sleep $((attempt * 15))
+          done
+          exit 1

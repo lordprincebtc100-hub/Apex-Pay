@@ -1,17 +1,28 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 import { SiteChrome } from "@/ui/SiteChrome";
 
 export default function PrivacyPage() {
   return (
     <SiteChrome>
       <main className="section narrow legal">
-        <p className="eyebrow">Legal</p>
-        <h1>Privacy notice</h1>
+        <p className="eyebrow">Legal · DRAFT</p>
+        <h1>Privacy notice (DRAFT)</h1>
+        <p className="alert">DRAFT — not a final privacy notice. For owner review only.</p>
         <p>Last updated 31 December 2026. This notice covers the Apex Pay sandbox prototype.</p>
         <h2>Who we are</h2>
         <p>
-          Apex Pay is a Lumina Tech product. The founder is Prince Festus. This prototype is
-          not an authorised payment service.
+          The data controller is Lumina Tech (founder Prince Festus). Contact: TODO.
+          Apex Pay is a Lumina Tech product. This prototype is not an authorised payment service.
         </p>
+        <h2>Cookies</h2>
+        <p>Only strictly necessary cookies are used:</p>
+        <ul>
+          <li><code>apex_session</code>: keeps the signed-in sandbox session. HttpOnly.</li>
+          <li><code>apex_csrf</code>: protects state-changing wallet requests.</li>
+        </ul>
         <h2>Waitlist emails</h2>
         <p>
           If you join the waitlist, we store the email address you submit and the time of
@@ -36,6 +47,11 @@ export default function PrivacyPage() {
         <p>
           Operational logs may include request outcomes and internal identifiers. They are not
           meant to contain passwords, session tokens, card numbers or waitlist exports.
+        </p>
+        <h2>Tracking and analytics</h2>
+        <p>
+          This prototype does not run advertising, tracking pixels or analytics. If analytics
+          are added later, they will stay off until you give consent.
         </p>
         <h2>Retention</h2>
         <p>

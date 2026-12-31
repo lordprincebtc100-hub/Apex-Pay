@@ -1,3 +1,7 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 package com.luminatech.apexpay.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -51,8 +55,8 @@ fun ApexApp(
 @Composable
 private fun LoginScreen(store: SessionStore, onSignedIn: () -> Unit) {
     var baseUrl by remember { mutableStateOf(store.baseUrl) }
-    var handle by remember { mutableStateOf("alice") }
-    var password by remember { mutableStateOf("sandbox-demo") }
+    var handle by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf("Alice Demo") }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -98,7 +102,7 @@ private fun LoginScreen(store: SessionStore, onSignedIn: () -> Unit) {
                 }.exceptionOrNull()?.message.orEmpty()
             }
         }) { Text("Create sandbox account") }
-        Text("Demo handles: alice / bob, password sandbox-demo. Test money only.")
+        Text("Create a sandbox handle or sign in. Test money only. Payouts are not available.")
     }
 }
 

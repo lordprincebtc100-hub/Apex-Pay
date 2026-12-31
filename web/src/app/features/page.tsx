@@ -1,3 +1,7 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
 import { SiteChrome } from "@/ui/SiteChrome";
 
 const LIVE = [
@@ -6,7 +10,7 @@ const LIVE = [
   ["Add test funds", "Mint sandbox value onto your wallet. No bank or card is charged."],
   ["Send and receive", "Move test money between Apex Pay handles with idempotent transfers."],
   ["Activity and statements", "Review the journal for your wallets and download a CSV statement."],
-  ["Indicative FX", "Convert between sandbox currencies using a fixed quote table, not a live market."],
+  ["Indicative FX", "Convert sandbox ledger balances with a fixed quote table. This is not a payout and not a live market."],
 ];
 
 const OFF = [
@@ -18,6 +22,8 @@ const OFF = [
   "Gift cards",
   "Live identity verification",
   "Live cards",
+  "Nigeria payouts",
+  "Cross-border payouts",
 ];
 
 export default function FeaturesPage() {
