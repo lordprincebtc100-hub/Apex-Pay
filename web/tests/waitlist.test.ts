@@ -4,7 +4,7 @@
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { migrateForTests, sql } from "../src/server/db";
-import { addWaitlistEmail, normalizeEmail } from "../src/server/waitlist";
+import { addWaitlistEmail, normalizeEmail, publicWaitlistEnabled } from "../src/server/waitlist";
 
 const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
 if (process.env.REQUIRE_POSTGRES === "true" && !hasDb) {
@@ -14,6 +14,18 @@ if (process.env.REQUIRE_POSTGRES === "true" && !hasDb) {
 describe("waitlist validation", () => {
   it("rejects invalid emails", () => {
     expect(() => normalizeEmail("not-an-email")).toThrow(/valid email/i);
+  });
+
+  it("keeps the waitlist open locally and closed on a published host by default", () => {
+    expect(publicWaitlistEnabled({ NODE_ENV: "test" })).toBe(true);
+    expect(publicWaitlistEnabled({ NODE_ENV: "test", CURSOR_APP_ID: "app_123" })).toBe(false);
+    expect(
+      publicWaitlistEnabled({
+        NODE_ENV: "test",
+        CURSOR_APP_ID: "app_123",
+        ALLOW_PUBLIC_WAITLIST: "true",
+      }),
+    ).toBe(true);
   });
 });
 

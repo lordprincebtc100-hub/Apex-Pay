@@ -48,7 +48,8 @@ describe("statement csv", () => {
 });
 
 describe("public registration", () => {
-  it("stays off on a published host even if the local flag is set", () => {
+  it("stays off unless ALLOW_PUBLIC_REGISTER is set explicitly", () => {
+    expect(publicRegisterEnabled({ NODE_ENV: "test" })).toBe(false);
     expect(
       publicRegisterEnabled({ NODE_ENV: "test", CURSOR_APP_ID: "app_123", ALLOW_PUBLIC_REGISTER: "true" }),
     ).toBe(false);

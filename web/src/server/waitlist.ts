@@ -7,6 +7,13 @@ import { sql } from "./db";
 
 const EMAIL_RE = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 
+export function publicWaitlistEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  // Local development keeps the form. Published hosts stay closed unless the flag is on.
+  if ((env.CURSOR_APP_ID ?? "").trim() === "") return true;
+  const flag = (env.ALLOW_PUBLIC_WAITLIST ?? "").trim().toLowerCase();
+  return flag === "true" || flag === "1" || flag === "on";
+}
+
 export function normalizeEmail(value: unknown): string {
   if (typeof value !== "string") throw new Error("Email is required");
   const email = value.trim().toLowerCase();

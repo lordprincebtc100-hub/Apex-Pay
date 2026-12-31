@@ -3,11 +3,12 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { clientIp, error, json, readJson, requireRateLimit } from "@/server/http";
-import { addWaitlistEmail } from "@/server/waitlist";
+import { addWaitlistEmail, publicWaitlistEnabled } from "@/server/waitlist";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (!publicWaitlistEnabled()) return error("Waitlist is closed", 403);
   const limited = await requireRateLimit(`waitlist:${clientIp(request)}`, 8, 15 * 60_000);
   if (limited) return limited;
   try {

@@ -227,10 +227,11 @@ export function localDemoSeedEnabled(env: NodeJS.ProcessEnv = process.env): bool
 }
 
 export function publicRegisterEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  // Published hosts have no public sign-up, even if the local flag is set.
+  // Sign-up stays closed unless ALLOW_PUBLIC_REGISTER is set explicitly.
+  // Published hosts refuse it even when that flag is set.
   if ((env.CURSOR_APP_ID ?? "").trim() !== "") return false;
-  const flag = (env.ALLOW_PUBLIC_REGISTER ?? "true").trim().toLowerCase();
-  return flag !== "false" && flag !== "0" && flag !== "off";
+  const flag = (env.ALLOW_PUBLIC_REGISTER ?? "").trim().toLowerCase();
+  return flag === "true" || flag === "1" || flag === "on";
 }
 
 export async function seedDemoUsers(env: NodeJS.ProcessEnv = process.env): Promise<void> {

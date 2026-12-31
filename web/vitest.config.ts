@@ -11,5 +11,8 @@ export default defineConfig({
     fileParallelism: false,
     hookTimeout: 30_000,
     testTimeout: 30_000,
+    env: {
+      ALLOW_PUBLIC_REGISTER: "true",
+    },
   },
 });

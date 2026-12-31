@@ -4,7 +4,9 @@
 
 import Link from "next/link";
 import { SiteChrome } from "@/ui/SiteChrome";
-import { WaitlistForm } from "@/ui/WaitlistForm";
+import { WaitlistPanel } from "@/ui/WaitlistPanel";
+
+export const dynamic = "force-dynamic";
 
 export default function HomePage() {
   return (
@@ -53,7 +55,7 @@ export default function HomePage() {
               application and it does not start identity checks.
             </p>
           </div>
-          <WaitlistForm />
+          <WaitlistPanel />
         </section>
       </main>
     </SiteChrome>

@@ -3,7 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import { SiteChrome } from "@/ui/SiteChrome";
-import { WaitlistForm } from "@/ui/WaitlistForm";
+import { WaitlistPanel } from "@/ui/WaitlistPanel";
+
+export const dynamic = "force-dynamic";
 
 export default function ContactPage() {
   return (
@@ -15,7 +17,7 @@ export default function ContactPage() {
           There is no public support desk yet. If you want a note about this sandbox prototype,
           leave an email. We will not use it to open a payment account or run identity checks.
         </p>
-        <WaitlistForm />
+        <WaitlistPanel />
       </main>
     </SiteChrome>
   );

@@ -22,7 +22,7 @@ The website home, features, about, contact, privacy, terms and sandbox pages sit
 
 ```sh
 npm ci
-DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/apex_pay npm run dev
+ALLOW_PUBLIC_REGISTER=true DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/apex_pay npm run dev
 ```
 
 3. Open [http://127.0.0.1:3000](http://127.0.0.1:3000).

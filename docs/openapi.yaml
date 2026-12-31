@@ -121,6 +121,7 @@ paths:
         "403": { description: Live KYC disabled }
   /waitlist:
     post:
-      summary: Store a waitlist email
+      summary: Store a waitlist email locally. Published hosts refuse this unless ALLOW_PUBLIC_WAITLIST is true.
       responses:
         "200": { description: Email stored }
+        "403": { description: Waitlist closed on the published host }
